@@ -5,11 +5,13 @@ import { AuthModule } from "./auth/auth.module";
 import { AdminController } from "./admin/admin.controller";
 import { HealthController } from "./health.controller";
 import { PrismaModule } from "./prisma/prisma.module";
+import { SchoolModule } from "./school/school.module";
 
 @Module({
   imports: [
     PrismaModule,
     AuthModule,
+    SchoolModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }])
   ],
   controllers: [HealthController, AdminController],
