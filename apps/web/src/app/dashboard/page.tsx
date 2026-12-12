@@ -69,11 +69,18 @@ export default function DashboardPage() {
         </section>
         <h2 style={{ color: "#12345b", fontSize: 20 }}>Modules de l'établissement</h2>
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 14 }}>
-          {modules.map(([title, description], index) => <article key={title} style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20 }}>
-            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700 }}>0{index + 1}</div>
-            <h3 style={{ margin: "8px 0", color: "#12345b", fontSize: 17 }}>{title}</h3>
-            <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>{description}</p>
-          </article>)}
+          {modules.map(([title, description], index) => {
+            const content = <>
+              <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700 }}>0{index + 1}</div>
+              <h3 style={{ margin: "8px 0", color: "#12345b", fontSize: 17 }}>{title}</h3>
+              <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>{description}</p>
+              {index === 0 && <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, marginTop: 14 }}>Ouvrir la gestion des élèves →</div>}
+            </>;
+            const style = { background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20, display: "block" as const };
+            return index === 0
+              ? <a key={title} href="/dashboard/students" style={style}>{content}</a>
+              : <article key={title} style={style}>{content}</article>;
+          })}
         </section>
       </div>
     </main>
