@@ -10,6 +10,7 @@ import { CreateClassDto } from "./dto/create-class.dto";
 import { CreateAcademicYearDto } from "./dto/create-academic-year.dto";
 import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
 import { CreateGuardianDto } from "./dto/create-guardian.dto";
+import { CreateTeacherDto } from "./dto/create-teacher.dto";
 import { SchoolService } from "./school.service";
 
 @Controller()
@@ -82,4 +83,17 @@ export class SchoolController {
   createEnrollment(@Body() dto: CreateEnrollmentDto) {
     return this.school.createEnrollment(dto);
   }
+
+  @Get("teachers")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE", "SURVEILLANT_GENERAL")
+  listTeachers(@Query("q") q?: string) {
+    return this.school.listTeachers(q);
+  }
+
+  @Post("teachers")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
+  createTeacher(@Body() dto: CreateTeacherDto) {
+    return this.school.createTeacher(dto);
+  }
+
 }
