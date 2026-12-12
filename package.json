@@ -1,0 +1,16 @@
+{
+  "name": "fode-fadera-school-manager",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev": "concurrently -n web,api -c blue,green \"npm run dev -w @fode-fadera/web\" \"npm run start:dev -w @fode-fadera/api\"",
+    "build": "npm run build -w @fode-fadera/web && npm run build -w @fode-fadera/api",
+    "lint": "npm run lint -w @fode-fadera/web && npm run lint -w @fode-fadera/api",
+    "db:generate": "npm run prisma:generate -w @fode-fadera/api",
+    "db:migrate": "npm run prisma:migrate -w @fode-fadera/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
