@@ -1,0 +1,46 @@
+name: Bootstrap initial school principal
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type CREATE_PRINCIPAL to confirm the one-time account creation"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    if: ${{ inputs.confirm == 'CREATE_PRINCIPAL' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Generate Prisma Client
+        run: npm run db:generate
+
+      - name: Apply database migrations
+        run: npm run db:migrate:deploy
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Create initial Principal account
+        run: npm run admin:bootstrap -w @fode-fadera/api
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          INITIAL_ADMIN_EMAIL: ${{ secrets.INITIAL_ADMIN_EMAIL }}
+          INITIAL_ADMIN_PASSWORD: ${{ secrets.INITIAL_ADMIN_PASSWORD }}
+          INITIAL_ADMIN_FIRST_NAME: ${{ secrets.INITIAL_ADMIN_FIRST_NAME }}
+          INITIAL_ADMIN_LAST_NAME: ${{ secrets.INITIAL_ADMIN_LAST_NAME }}
