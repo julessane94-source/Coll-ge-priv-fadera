@@ -6,5 +6,5 @@ services:
     region: frankfurt
     branch: main
     autoDeploy: false
-    buildCommand: npm install && npm run db:generate && npm run build -w @fode-fadera/api
-    startCommand: npm run start -w @fode-fadera/api
+    buildCommand: npm install && npm run db:generate && cd apps/api && npx nest build
+    startCommand: cd apps/api && node dist/main.js
