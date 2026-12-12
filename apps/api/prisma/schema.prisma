@@ -35,27 +35,47 @@ enum EnrollmentStatus {
 }
 
 model User {
-  id           String    @id @default(uuid())
-  email        String    @unique
-  passwordHash String
-  firstName    String
-  lastName     String
-  role         UserRole
-  status       RecordStatus @default(ACTIVE)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id             String          @id @default(uuid())
+  email          String          @unique
+  passwordHash   String
+  firstName      String
+  lastName       String
+  role           UserRole
+  status         RecordStatus    @default(ACTIVE)
+  teacherProfile TeacherProfile?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+model TeacherProfile {
+  id             String       @id @default(uuid())
+  userId         String?      @unique
+  employeeNumber String?      @unique
+  firstName      String
+  lastName       String
+  email          String?
+  phone          String
+  specialty      String?
+  hiredAt        DateTime?
+  status         RecordStatus @default(ACTIVE)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([lastName, firstName])
+  @@index([status])
 }
 
 model AcademicYear {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  startsAt  DateTime
-  endsAt    DateTime
-  isCurrent Boolean  @default(false)
-  isClosed  Boolean  @default(false)
-  classes   SchoolClass[]
+  id          String        @id @default(uuid())
+  name        String        @unique
+  startsAt    DateTime
+  endsAt      DateTime
+  isCurrent   Boolean       @default(false)
+  isClosed    Boolean       @default(false)
+  classes     SchoolClass[]
   enrollments Enrollment[]
-  createdAt DateTime @default(now())
+  createdAt   DateTime      @default(now())
 }
 
 model SchoolClass {
@@ -72,31 +92,31 @@ model SchoolClass {
 }
 
 model Student {
-  id            String       @id @default(uuid())
-  matricule     String       @unique
-  firstName     String
-  lastName      String
-  birthDate     DateTime?
-  birthPlace    String?
-  gender        String?
-  address       String?
-  phone         String?
-  status        RecordStatus @default(ACTIVE)
-  enrollments   Enrollment[]
-  guardians     StudentGuardian[]
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id          String             @id @default(uuid())
+  matricule   String             @unique
+  firstName   String
+  lastName    String
+  birthDate   DateTime?
+  birthPlace  String?
+  gender      String?
+  address     String?
+  phone       String?
+  status      RecordStatus       @default(ACTIVE)
+  enrollments Enrollment[]
+  guardians   StudentGuardian[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
 }
 
 model Guardian {
-  id          String             @id @default(uuid())
-  firstName   String
-  lastName    String
-  phone       String
-  email       String?
-  address     String?
-  students    StudentGuardian[]
-  createdAt   DateTime           @default(now())
+  id        String             @id @default(uuid())
+  firstName String
+  lastName  String
+  phone     String
+  email     String?
+  address   String?
+  students  StudentGuardian[]
+  createdAt DateTime           @default(now())
 }
 
 model StudentGuardian {
