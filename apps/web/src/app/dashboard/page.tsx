@@ -82,6 +82,14 @@ export default function DashboardPage() {
               : <article key={title} style={style}>{content}</article>;
           })}
         </section>
+        <section style={{ marginTop: 18, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(250px,1fr))", gap: 14 }}>
+          <a href="/dashboard/classes" style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20, display: "block" }}>
+            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700 }}>ORGANISATION</div>
+            <h3 style={{ margin: "8px 0", color: "#12345b", fontSize: 17 }}>Classes et années scolaires</h3>
+            <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>Créer les années académiques, définir l'année en cours et organiser les classes par niveau et série.</p>
+            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, marginTop: 14 }}>Ouvrir la gestion des classes →</div>
+          </a>
+        </section>
       </div>
     </main>
   );
