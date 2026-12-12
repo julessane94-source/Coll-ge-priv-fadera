@@ -8,7 +8,8 @@
     "build": "npm run build -w @fode-fadera/web && npm run build -w @fode-fadera/api",
     "lint": "npm run lint -w @fode-fadera/web && npm run lint -w @fode-fadera/api",
     "db:generate": "npm run prisma:generate -w @fode-fadera/api",
-    "db:migrate": "npm run prisma:migrate -w @fode-fadera/api"
+    "db:migrate": "npm run prisma:migrate -w @fode-fadera/api",
+    "db:migrate:deploy": "npm run prisma:migrate:deploy -w @fode-fadera/api"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
