@@ -12,6 +12,7 @@ import { CreateClassDto } from "./dto/create-class.dto";
 import { CreateAcademicYearDto } from "./dto/create-academic-year.dto";
 import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
 import { CreateGuardianDto } from "./dto/create-guardian.dto";
+import { CreateTeacherDto } from "./dto/create-teacher.dto";
 
 @Injectable()
 export class SchoolService {
@@ -269,6 +270,46 @@ export class SchoolService {
         }]
       };
     });
+  }
+
+
+  listTeachers(q?: string) {
+    const search = q?.trim();
+    return this.prisma.teacherProfile.findMany({
+      where: {
+        ...(search ? { OR: [
+          { firstName: { contains: search, mode: "insensitive" } },
+          { lastName: { contains: search, mode: "insensitive" } },
+          { phone: { contains: search } },
+          { email: { contains: search, mode: "insensitive" } },
+          { employeeNumber: { contains: search, mode: "insensitive" } }
+        ] } : {}),
+        status: { not: "ARCHIVED" }
+      },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      take: 300
+    });
+  }
+
+  async createTeacher(dto: CreateTeacherDto) {
+    try {
+      return await this.prisma.teacherProfile.create({
+        data: {
+          firstName: dto.firstName.trim(),
+          lastName: dto.lastName.trim(),
+          email: dto.email?.trim().toLowerCase(),
+          phone: dto.phone.trim(),
+          employeeNumber: dto.employeeNumber?.trim() || undefined,
+          specialty: dto.specialty?.trim(),
+          hiredAt: dto.hiredAt ? new Date(dto.hiredAt) : undefined
+        }
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException("Ce numéro matricule est déjà attribué.");
+      }
+      throw error;
+    }
   }
 
 }
