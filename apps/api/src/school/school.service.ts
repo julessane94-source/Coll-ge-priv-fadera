@@ -11,6 +11,7 @@ import { UpdateStudentDto } from "./dto/update-student.dto";
 import { CreateClassDto } from "./dto/create-class.dto";
 import { CreateAcademicYearDto } from "./dto/create-academic-year.dto";
 import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
+import { CreateGuardianDto } from "./dto/create-guardian.dto";
 
 @Injectable()
 export class SchoolService {
@@ -208,4 +209,66 @@ export class SchoolService {
       throw error;
     }
   }
+
+  listGuardians(q?: string) {
+    const search = q?.trim();
+    return this.prisma.guardian.findMany({
+      where: search ? {
+        OR: [
+          { firstName: { contains: search, mode: "insensitive" } },
+          { lastName: { contains: search, mode: "insensitive" } },
+          { phone: { contains: search } },
+          { email: { contains: search, mode: "insensitive" } }
+        ]
+      } : undefined,
+      include: {
+        students: {
+          include: {
+            student: { select: { id: true, matricule: true, firstName: true, lastName: true } }
+          }
+        }
+      },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      take: 200
+    });
+  }
+
+  async createGuardian(dto: CreateGuardianDto) {
+    const student = await this.prisma.student.findUnique({
+      where: { id: dto.studentId },
+      select: { id: true, status: true }
+    });
+    if (!student || student.status !== "ACTIVE") {
+      throw new NotFoundException("Élève actif introuvable.");
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const guardian = await tx.guardian.create({
+        data: {
+          firstName: dto.firstName.trim(),
+          lastName: dto.lastName.trim(),
+          phone: dto.phone.trim(),
+          email: dto.email?.trim().toLowerCase(),
+          address: dto.address?.trim()
+        }
+      });
+      await tx.studentGuardian.create({
+        data: {
+          studentId: student.id,
+          guardianId: guardian.id,
+          relation: dto.relation.trim(),
+          isPrimary: dto.isPrimary ?? false
+        }
+      });
+      return {
+        ...guardian,
+        students: [{
+          relation: dto.relation.trim(),
+          isPrimary: dto.isPrimary ?? false,
+          student
+        }]
+      };
+    });
+  }
+
 }
