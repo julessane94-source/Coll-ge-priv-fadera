@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  PRINCIPAL
+  SURVEILLANT_GENERAL
+  FINANCIER
+  SECRETARIAT
+  RESPONSABLE_PEDAGOGIQUE
+  ENSEIGNANT
+  BIBLIOTHECAIRE
+  PARENT
+  ELEVE
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  PENDING
+  ACTIVE
+  TRANSFERRED
+  WITHDRAWN
+  COMPLETED
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         UserRole
+  status       RecordStatus @default(ACTIVE)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model AcademicYear {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  startsAt  DateTime
+  endsAt    DateTime
+  isCurrent Boolean  @default(false)
+  isClosed  Boolean  @default(false)
+  classes   SchoolClass[]
+  enrollments Enrollment[]
+  createdAt DateTime @default(now())
+}
+
+model SchoolClass {
+  id             String       @id @default(uuid())
+  name           String
+  level          String
+  series         String?
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+  enrollments    Enrollment[]
+  createdAt      DateTime     @default(now())
+
+  @@unique([name, academicYearId])
+}
+
+model Student {
+  id            String       @id @default(uuid())
+  matricule     String       @unique
+  firstName     String
+  lastName      String
+  birthDate     DateTime?
+  birthPlace    String?
+  gender        String?
+  address       String?
+  phone         String?
+  status        RecordStatus @default(ACTIVE)
+  enrollments   Enrollment[]
+  guardians     StudentGuardian[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Guardian {
+  id          String             @id @default(uuid())
+  firstName   String
+  lastName    String
+  phone       String
+  email       String?
+  address     String?
+  students    StudentGuardian[]
+  createdAt   DateTime           @default(now())
+}
+
+model StudentGuardian {
+  studentId  String
+  guardianId String
+  relation   String
+  isPrimary  Boolean  @default(false)
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardian   Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, guardianId])
+}
+
+model Enrollment {
+  id             String           @id @default(uuid())
+  studentId      String
+  academicYearId String
+  classId        String
+  status         EnrollmentStatus @default(PENDING)
+  enrolledAt     DateTime         @default(now())
+  student        Student          @relation(fields: [studentId], references: [id])
+  academicYear   AcademicYear     @relation(fields: [academicYearId], references: [id])
+  schoolClass    SchoolClass      @relation(fields: [classId], references: [id])
+
+  @@unique([studentId, academicYearId])
+  @@index([classId, status])
+}
