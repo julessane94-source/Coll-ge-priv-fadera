@@ -1,0 +1,81 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+
+type User = { firstName: string; lastName: string; email: string; role: string };
+
+const modules = [
+  ["Élèves & inscriptions", "Dossiers, responsables et historique annuel"],
+  ["Vie scolaire", "Présences, retards et suivi disciplinaire"],
+  ["Pédagogie", "Évaluations, notes et bulletins"],
+  ["Finances", "Frais, encaissements et reçus"],
+  ["Personnel", "Enseignants, matières et affectations"],
+  ["Communication", "Annonces et notifications aux familles"]
+];
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`${API_URL}/auth/me`, { credentials: "include" })
+      .then(response => {
+        if (!response.ok) throw new Error("unauthorized");
+        return response.json();
+      })
+      .then(data => setUser(data.user))
+      .catch(() => router.replace("/login"))
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  async function logout() {
+    await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" });
+    router.replace("/login");
+  }
+
+  if (loading || !user) {
+    return <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#667085" }}>Vérification de votre session...</main>;
+  }
+
+  return (
+    <main style={{ minHeight: "100vh" }}>
+      <header style={{ background: "#12345b", color: "white", padding: "20px max(22px, calc((100vw - 1180px) / 2))" }}>
+        <div style={{ maxWidth: 1180, margin: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 11, letterSpacing: 2, opacity: .8 }}>COLLÈGE PRIVÉ</div>
+            <div style={{ fontSize: 22, fontWeight: 700 }}>FODÉ FADERA</div>
+            <div style={{ fontSize: 13, opacity: .8 }}>Sédhiou · Sénégal</div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div style={{ fontSize: 13, textAlign: "right" }}>{user.firstName} {user.lastName}<br /><span style={{ opacity: .75 }}>{user.role}</span></div>
+            <button onClick={logout} style={{ border: "1px solid #ffffff66", background: "transparent", color: "white", borderRadius: 8, padding: "9px 12px", cursor: "pointer" }}>Déconnexion</button>
+          </div>
+        </div>
+      </header>
+      <div style={{ maxWidth: 1180, margin: "34px auto", padding: "0 22px" }}>
+        <div style={{ color: "#1d5fa7", fontWeight: 700, fontSize: 13, textTransform: "uppercase", letterSpacing: 1 }}>Tableau de bord</div>
+        <h1 style={{ color: "#12345b", fontSize: 29, margin: "8px 0" }}>Bienvenue, {user.firstName}</h1>
+        <p style={{ color: "#667085", margin: "0 0 28px" }}>Votre session est authentifiée. Les indicateurs apparaîtront après la configuration des données scolaires.</p>
+        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14, marginBottom: 30 }}>
+          {["Élèves inscrits", "Enseignants", "Classes", "Présences du jour"].map(label => <article key={label} style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20 }}>
+            <div style={{ color: "#667085", fontSize: 13 }}>{label}</div>
+            <div style={{ color: "#12345b", fontSize: 29, fontWeight: 700, margin: "10px 0 4px" }}>—</div>
+            <div style={{ color: "#98a2b3", fontSize: 12 }}>En attente des données</div>
+          </article>)}
+        </section>
+        <h2 style={{ color: "#12345b", fontSize: 20 }}>Modules de l'établissement</h2>
+        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 14 }}>
+          {modules.map(([title, description], index) => <article key={title} style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20 }}>
+            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700 }}>0{index + 1}</div>
+            <h3 style={{ margin: "8px 0", color: "#12345b", fontSize: 17 }}>{title}</h3>
+            <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>{description}</p>
+          </article>)}
+        </section>
+      </div>
+    </main>
+  );
+}
