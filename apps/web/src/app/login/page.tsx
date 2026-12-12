@@ -11,22 +11,26 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>, setup = false) {
     event.preventDefault();
     setError("");
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/auth/login`, {
+      const response = await fetch(`${API_URL}/auth/${setup ? "setup-principal" : "login"}`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password })
       });
       if (!response.ok) {
-        setError(response.status === 429
+        const result = await response.json().catch(() => ({}));
+        setError(result.message || (response.status === 429
           ? "Trop de tentatives. Patientez avant de réessayer."
-          : "Adresse e-mail ou mot de passe incorrect.");
+          : setup
+            ? "Initialisation impossible. Vérifiez les identifiants configurés ou connectez-vous si le compte existe déjà."
+            : "Adresse e-mail ou mot de passe incorrect."));
         return;
       }
       router.replace("/dashboard");
@@ -43,7 +47,7 @@ export default function LoginPage() {
         <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, letterSpacing: 2 }}>COLLÈGE PRIVÉ · SÉDHIOU</div>
         <h1 style={{ color: "#12345b", fontSize: 26, margin: "8px 0 4px" }}>FODÉ FADERA</h1>
         <p style={{ color: "#667085", margin: "0 0 26px", fontSize: 14 }}>Connectez-vous à votre espace de gestion scolaire.</p>
-        <form onSubmit={submit}>
+        <form onSubmit={event => submit(event)}>
           <label htmlFor="email" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 7 }}>Adresse e-mail</label>
           <input id="email" type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} style={{ width: "100%", height: 46, padding: "0 12px", border: "1px solid #cbd5e1", borderRadius: 8, marginBottom: 17, color: "#1d2939" }} />
           <label htmlFor="password" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 7 }}>Mot de passe</label>
@@ -53,7 +57,20 @@ export default function LoginPage() {
             {loading ? "Connexion..." : "Se connecter"}
           </button>
         </form>
-        <p style={{ margin: "22px 0 0", color: "#98a2b3", fontSize: 11, lineHeight: 1.5 }}>Accès réservé aux utilisateurs autorisés par l'établissement. Aucune inscription publique n'est ouverte.</p>
+        <div style={{ borderTop: "1px solid #eaecf0", marginTop: 22, paddingTop: 17 }}>
+          <button type="button" onClick={() => { setShowSetup(value => !value); setError(""); }} style={{ width: "100%", background: "white", color: "#1d5fa7", border: "1px solid #b8cce2", borderRadius: 8, padding: 11, fontWeight: 700, cursor: "pointer" }}>
+            {showSetup ? "Masquer l'initialisation" : "Créer le premier compte Directeur"}
+          </button>
+          {showSetup && (
+            <form onSubmit={event => submit(event, true)} style={{ marginTop: 15 }}>
+              <p style={{ color: "#667085", fontSize: 12, lineHeight: 1.5 }}>Cette opération est réservée aux identifiants d'initialisation configurés sur le serveur et ne fonctionne que si aucun compte n'existe encore.</p>
+              <button type="submit" disabled={loading || !email || !password} style={{ width: "100%", height: 45, background: loading ? "#7897b8" : "#16704a", color: "white", border: 0, borderRadius: 8, fontWeight: 700, cursor: loading ? "wait" : "pointer" }}>
+                {loading ? "Création..." : "Initialiser le compte Directeur"}
+              </button>
+            </form>
+          )}
+        </div>
+        <p style={{ margin: "18px 0 0", color: "#98a2b3", fontSize: 11, lineHeight: 1.5 }}>Accès réservé aux utilisateurs autorisés par l'établissement. L'initialisation est limitée au tout premier compte.</p>
       </section>
     </main>
   );
