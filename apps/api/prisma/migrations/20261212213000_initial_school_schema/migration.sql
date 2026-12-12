@@ -5,7 +5,7 @@ CREATE TYPE "RecordStatus" AS ENUM ('ACTIVE', 'INACTIVE', 'ARCHIVED');
 CREATE TYPE "EnrollmentStatus" AS ENUM ('PENDING', 'ACTIVE', 'TRANSFERRED', 'WITHDRAWN', 'COMPLETED');
 
 CREATE TABLE "User" (
-  "id" VARCHAR(36) NOT NULL,
+  "id" TEXT NOT NULL,
   "email" TEXT NOT NULL,
   "passwordHash" TEXT NOT NULL,
   "firstName" TEXT NOT NULL,
@@ -18,8 +18,8 @@ CREATE TABLE "User" (
 );
 
 CREATE TABLE "TeacherProfile" (
-  "id" VARCHAR(36) NOT NULL,
-  "userId" VARCHAR(36),
+  "id" TEXT NOT NULL,
+  "userId" TEXT,
   "employeeNumber" TEXT,
   "firstName" TEXT NOT NULL,
   "lastName" TEXT NOT NULL,
@@ -34,7 +34,7 @@ CREATE TABLE "TeacherProfile" (
 );
 
 CREATE TABLE "AcademicYear" (
-  "id" VARCHAR(36) NOT NULL,
+  "id" TEXT NOT NULL,
   "name" TEXT NOT NULL,
   "startsAt" TIMESTAMP(3) NOT NULL,
   "endsAt" TIMESTAMP(3) NOT NULL,
@@ -45,17 +45,17 @@ CREATE TABLE "AcademicYear" (
 );
 
 CREATE TABLE "SchoolClass" (
-  "id" VARCHAR(36) NOT NULL,
+  "id" TEXT NOT NULL,
   "name" TEXT NOT NULL,
   "level" TEXT NOT NULL,
   "series" TEXT,
-  "academicYearId" VARCHAR(36) NOT NULL,
+  "academicYearId" TEXT NOT NULL,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "SchoolClass_pkey" PRIMARY KEY ("id")
 );
 
 CREATE TABLE "Student" (
-  "id" VARCHAR(36) NOT NULL,
+  "id" TEXT NOT NULL,
   "matricule" TEXT NOT NULL,
   "firstName" TEXT NOT NULL,
   "lastName" TEXT NOT NULL,
@@ -71,7 +71,7 @@ CREATE TABLE "Student" (
 );
 
 CREATE TABLE "Guardian" (
-  "id" VARCHAR(36) NOT NULL,
+  "id" TEXT NOT NULL,
   "firstName" TEXT NOT NULL,
   "lastName" TEXT NOT NULL,
   "phone" TEXT NOT NULL,
@@ -82,18 +82,18 @@ CREATE TABLE "Guardian" (
 );
 
 CREATE TABLE "StudentGuardian" (
-  "studentId" VARCHAR(36) NOT NULL,
-  "guardianId" VARCHAR(36) NOT NULL,
+  "studentId" TEXT NOT NULL,
+  "guardianId" TEXT NOT NULL,
   "relation" TEXT NOT NULL,
   "isPrimary" BOOLEAN NOT NULL DEFAULT false,
   CONSTRAINT "StudentGuardian_pkey" PRIMARY KEY ("studentId", "guardianId")
 );
 
 CREATE TABLE "Enrollment" (
-  "id" VARCHAR(36) NOT NULL,
-  "studentId" VARCHAR(36) NOT NULL,
-  "academicYearId" VARCHAR(36) NOT NULL,
-  "classId" VARCHAR(36) NOT NULL,
+  "id" TEXT NOT NULL,
+  "studentId" TEXT NOT NULL,
+  "academicYearId" TEXT NOT NULL,
+  "classId" TEXT NOT NULL,
   "status" "EnrollmentStatus" NOT NULL DEFAULT 'PENDING',
   "enrolledAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "Enrollment_pkey" PRIMARY KEY ("id")
