@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: fode-fadera-school-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: false
+    buildCommand: npm install && npm run db:generate && npm run build -w @fode-fadera/api
+    startCommand: npm run start -w @fode-fadera/api
