@@ -1,0 +1,211 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException
+} from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
+import { CreateStudentDto } from "./dto/create-student.dto";
+import { UpdateStudentDto } from "./dto/update-student.dto";
+import { CreateClassDto } from "./dto/create-class.dto";
+import { CreateAcademicYearDto } from "./dto/create-academic-year.dto";
+import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
+
+@Injectable()
+export class SchoolService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  listStudents(q?: string, classId?: string) {
+    const search = q?.trim();
+    return this.prisma.student.findMany({
+      where: {
+        status: "ACTIVE",
+        ...(search ? {
+          OR: [
+            { matricule: { contains: search, mode: "insensitive" } },
+            { firstName: { contains: search, mode: "insensitive" } },
+            { lastName: { contains: search, mode: "insensitive" } }
+          ]
+        } : {}),
+        ...(classId ? {
+          enrollments: { some: { classId, status: "ACTIVE" } }
+        } : {})
+      },
+      select: {
+        id: true, matricule: true, firstName: true, lastName: true,
+        birthDate: true, birthPlace: true, gender: true, phone: true,
+        status: true, createdAt: true,
+        enrollments: {
+          where: { status: "ACTIVE" },
+          select: {
+            id: true, status: true,
+            academicYear: { select: { id: true, name: true } },
+            schoolClass: { select: { id: true, name: true, level: true, series: true } }
+          },
+          take: 1
+        }
+      },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      take: 200
+    });
+  }
+
+  async getStudent(id: string) {
+    const student = await this.prisma.student.findUnique({
+      where: { id },
+      include: {
+        enrollments: {
+          include: {
+            academicYear: { select: { id: true, name: true } },
+            schoolClass: { select: { id: true, name: true, level: true, series: true } }
+          },
+          orderBy: { enrolledAt: "desc" }
+        },
+        guardians: {
+          include: { guardian: true }
+        }
+      }
+    });
+    if (!student) throw new NotFoundException("Élève introuvable.");
+    return student;
+  }
+
+  async createStudent(dto: CreateStudentDto) {
+    try {
+      return await this.prisma.student.create({
+        data: {
+          matricule: dto.matricule.trim(),
+          firstName: dto.firstName.trim(),
+          lastName: dto.lastName.trim(),
+          birthDate: dto.birthDate ? new Date(dto.birthDate) : undefined,
+          birthPlace: dto.birthPlace?.trim(),
+          gender: dto.gender,
+          address: dto.address?.trim(),
+          phone: dto.phone?.trim()
+        }
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException("Ce matricule est déjà attribué à un autre élève.");
+      }
+      throw error;
+    }
+  }
+
+  async updateStudent(id: string, dto: UpdateStudentDto) {
+    const exists = await this.prisma.student.findUnique({ where: { id }, select: { id: true } });
+    if (!exists) throw new NotFoundException("Élève introuvable.");
+    return this.prisma.student.update({
+      where: { id },
+      data: {
+        ...dto,
+        ...(dto.birthDate ? { birthDate: new Date(dto.birthDate) } : {}),
+        ...(dto.firstName ? { firstName: dto.firstName.trim() } : {}),
+        ...(dto.lastName ? { lastName: dto.lastName.trim() } : {})
+      }
+    });
+  }
+
+  listClasses(academicYearId?: string) {
+    return this.prisma.schoolClass.findMany({
+      where: academicYearId ? { academicYearId } : undefined,
+      include: {
+        academicYear: { select: { id: true, name: true, isCurrent: true, isClosed: true } },
+        _count: { select: { enrollments: { where: { status: "ACTIVE" } } } }
+      },
+      orderBy: [{ level: "asc" }, { name: "asc" }]
+    });
+  }
+
+  async createClass(dto: CreateClassDto) {
+    const year = await this.prisma.academicYear.findUnique({ where: { id: dto.academicYearId } });
+    if (!year) throw new NotFoundException("Année scolaire introuvable.");
+    if (year.isClosed) throw new BadRequestException("Cette année scolaire est clôturée.");
+    try {
+      return await this.prisma.schoolClass.create({
+        data: {
+          name: dto.name.trim(),
+          level: dto.level.trim(),
+          series: dto.series?.trim(),
+          academicYearId: dto.academicYearId
+        }
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException("Cette classe existe déjà pour cette année scolaire.");
+      }
+      throw error;
+    }
+  }
+
+  listAcademicYears() {
+    return this.prisma.academicYear.findMany({
+      orderBy: { startsAt: "desc" },
+      include: { _count: { select: { classes: true, enrollments: true } } }
+    });
+  }
+
+  async createAcademicYear(dto: CreateAcademicYearDto) {
+    const startsAt = new Date(dto.startsAt);
+    const endsAt = new Date(dto.endsAt);
+    if (startsAt >= endsAt) {
+      throw new BadRequestException("La date de fin doit être postérieure à la date de début.");
+    }
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (dto.isCurrent) {
+          await tx.academicYear.updateMany({ data: { isCurrent: false } });
+        }
+        return tx.academicYear.create({
+          data: {
+            name: dto.name.trim(),
+            startsAt,
+            endsAt,
+            isCurrent: dto.isCurrent ?? false
+          }
+        });
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException("Cette année scolaire existe déjà.");
+      }
+      throw error;
+    }
+  }
+
+  async createEnrollment(dto: CreateEnrollmentDto) {
+    const [student, year, schoolClass] = await Promise.all([
+      this.prisma.student.findUnique({ where: { id: dto.studentId }, select: { id: true, status: true } }),
+      this.prisma.academicYear.findUnique({ where: { id: dto.academicYearId } }),
+      this.prisma.schoolClass.findUnique({ where: { id: dto.classId } })
+    ]);
+    if (!student || student.status !== "ACTIVE") throw new NotFoundException("Élève actif introuvable.");
+    if (!year) throw new NotFoundException("Année scolaire introuvable.");
+    if (!schoolClass) throw new NotFoundException("Classe introuvable.");
+    if (year.isClosed) throw new BadRequestException("Impossible d'inscrire dans une année clôturée.");
+    if (schoolClass.academicYearId !== year.id) {
+      throw new BadRequestException("La classe sélectionnée n'appartient pas à cette année scolaire.");
+    }
+    try {
+      return await this.prisma.enrollment.create({
+        data: {
+          studentId: student.id,
+          academicYearId: year.id,
+          classId: schoolClass.id,
+          status: "ACTIVE"
+        },
+        include: {
+          student: { select: { id: true, matricule: true, firstName: true, lastName: true } },
+          schoolClass: { select: { id: true, name: true, level: true } },
+          academicYear: { select: { id: true, name: true } }
+        }
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException("Cet élève possède déjà une inscription pour cette année scolaire.");
+      }
+      throw error;
+    }
+  }
+}
