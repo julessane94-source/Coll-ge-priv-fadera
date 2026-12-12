@@ -95,6 +95,13 @@ export default function DashboardPage() {
             <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>Enregistrer les contacts des familles et les associer aux dossiers de leurs enfants.</p>
             <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, marginTop: 14 }}>Ouvrir les responsables →</div>
           </a>
+
+          <a href="/dashboard/teachers" style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20, display: "block" }}>
+            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700 }}>PERSONNEL</div>
+            <h3 style={{ margin: "8px 0", color: "#12345b", fontSize: 17 }}>Enseignants et personnel</h3>
+            <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>Créer et consulter les dossiers administratifs des enseignants, sans créer automatiquement de compte de connexion.</p>
+            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, marginTop: 14 }}>Ouvrir le personnel →</div>
+          </a>
         </section>
       </div>
     </main>
