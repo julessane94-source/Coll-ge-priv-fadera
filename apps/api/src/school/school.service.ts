@@ -5,6 +5,7 @@ import {
   NotFoundException
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { randomUUID } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateStudentDto } from "./dto/create-student.dto";
 import { UpdateStudentDto } from "./dto/update-student.dto";
@@ -73,26 +74,16 @@ export class SchoolService {
     return student;
   }
 
-  async createStudent(dto: CreateStudentDto) {
-    try {
-      return await this.prisma.student.create({
-        data: {
-          matricule: dto.matricule.trim(),
-          firstName: dto.firstName.trim(),
-          lastName: dto.lastName.trim(),
-          birthDate: dto.birthDate ? new Date(dto.birthDate) : undefined,
-          birthPlace: dto.birthPlace?.trim(),
-          gender: dto.gender,
-          address: dto.address?.trim(),
-          phone: dto.phone?.trim()
-        }
-      });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException("Ce matricule est déjà attribué à un autre élève.");
-      }
-      throw error;
-    }
+  async createStudent(dto: CreateStudentDto & { classId: string }) {
+    const schoolClass = await this.prisma.schoolClass.findUnique({ where: { id: dto.classId }, include: { academicYear: true } });
+    if (!schoolClass) throw new NotFoundException("Classe introuvable.");
+    if (schoolClass.academicYear.isClosed) throw new BadRequestException("Inscription impossible : année scolaire clôturée.");
+    const matricule = "FDF-" + new Date().getFullYear() + "-" + randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+    return this.prisma.$transaction(async (tx) => {
+      const student = await tx.student.create({ data: { matricule, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(), birthDate: dto.birthDate ? new Date(dto.birthDate) : undefined, birthPlace: dto.birthPlace?.trim(), gender: dto.gender, address: dto.address?.trim(), phone: dto.phone?.trim() } });
+      await tx.enrollment.create({ data: { studentId: student.id, academicYearId: schoolClass.academicYearId, classId: schoolClass.id, status: "ACTIVE" } });
+      return { ...student, enrollments: [{ schoolClass, academicYear: schoolClass.academicYear, status: "ACTIVE" }] };
+    });
   }
 
   async updateStudent(id: string, dto: UpdateStudentDto) {
