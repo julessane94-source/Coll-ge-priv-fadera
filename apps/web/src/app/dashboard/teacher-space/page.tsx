@@ -18,7 +18,7 @@ export default function TeacherSpacePage() {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    fetch(API + "/school/teacher/assignments", { credentials: "include" })
+    fetch(API + "/teacher/assignments", { credentials: "include" })
       .then(async response => {
         if (response.status === 401) { router.replace("/login"); return []; }
         if (!response.ok) throw new Error("Impossible de charger vos affectations.");
