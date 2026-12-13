@@ -129,7 +129,7 @@ export default function StudentsPage() {
         <div style={{ overflowX: "auto", background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650 }}>
             <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: "#475467", fontSize: 12 }}><th style={{ padding: 13 }}>MATRICULE</th><th style={{ padding: 13 }}>ÉLÈVE</th><th style={{ padding: 13 }}>CLASSE ACTUELLE</th><th style={{ padding: 13 }}>ANNÉE</th><th style={{ padding: 13 }}>TÉLÉPHONE</th><th style={{ padding: 13 }}>COMPTE ÉLÈVE</th></tr></thead>
-            <tbody>{loading ? <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: "#667085" }}>Chargement des dossiers...</td></tr> : students.length === 0 ? <tr><td colSpan={5} style={{ padding: 28, textAlign: "center", color: "#667085" }}>Aucun élève trouvé. Vous pouvez créer le premier dossier.</td></tr> : students.map(student => {
+            <tbody>{loading ? <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: "#667085" }}>Chargement des dossiers...</td></tr> : students.length === 0 ? <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: "#667085" }}>Aucun élève trouvé. Vous pouvez créer le premier dossier.</td></tr> : students.map(student => {
               const enrollment = student.enrollments?.[0];
               return <tr key={student.id} style={{ borderTop: "1px solid #eef2f6", color: "#344054", fontSize: 14 }}>
                 <td style={{ padding: 13, fontWeight: 700, color: "#1d5fa7" }}>{student.matricule}</td>
