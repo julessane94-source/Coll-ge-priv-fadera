@@ -389,4 +389,55 @@ export class SchoolService {
     }
   }
 
+
+  async recordGrade(dto: { studentId: string; classId: string; academicYearId: string; subject: string; assessment: string; score: number; maxScore?: number; coefficient?: number; term: string; comment?: string }) {
+    const [student, schoolClass, year, enrollment] = await Promise.all([
+      this.prisma.student.findUnique({ where: { id: dto.studentId } }),
+      this.prisma.schoolClass.findUnique({ where: { id: dto.classId } }),
+      this.prisma.academicYear.findUnique({ where: { id: dto.academicYearId } }),
+      this.prisma.enrollment.findFirst({ where: { studentId: dto.studentId, classId: dto.classId, academicYearId: dto.academicYearId, status: "ACTIVE" } })
+    ]);
+    if (!student || !schoolClass || !year) throw new NotFoundException("Élève, classe ou année introuvable.");
+    if (schoolClass.academicYearId !== year.id || !enrollment) throw new BadRequestException("L'élève n'est pas inscrit dans cette classe pour cette année.");
+    const max = dto.maxScore ?? 20;
+    if (dto.score < 0 || max <= 0 || dto.score > max || (dto.coefficient ?? 1) <= 0) throw new BadRequestException("La note, le barème ou le coefficient est invalide.");
+    return this.prisma.studentGrade.create({ data: { studentId: student.id, classId: schoolClass.id, academicYearId: year.id, subject: dto.subject.trim(), assessment: dto.assessment.trim(), score: dto.score, maxScore: max, coefficient: dto.coefficient ?? 1, term: dto.term.trim(), comment: dto.comment?.trim() } });
+  }
+
+  async listGrades(studentId?: string, classId?: string, academicYearId?: string) {
+    return this.prisma.studentGrade.findMany({
+      where: { ...(studentId ? { studentId } : {}), ...(classId ? { classId } : {}), ...(academicYearId ? { academicYearId } : {}) },
+      include: { student: { select: { matricule: true, firstName: true, lastName: true } }, schoolClass: { select: { name: true } }, academicYear: { select: { name: true } } },
+      orderBy: [{ term: "asc" }, { subject: "asc" }, { recordedAt: "desc" }]
+    });
+  }
+
+  async recordAttendance(dto: { studentId: string; classId: string; academicYearId: string; date: string; status: string; reason?: string }) {
+    if (!["PRESENT", "ABSENT", "LATE", "EXCUSED"].includes(dto.status)) throw new BadRequestException("Statut de présence invalide.");
+    const [student, schoolClass, year, enrollment] = await Promise.all([
+      this.prisma.student.findUnique({ where: { id: dto.studentId } }),
+      this.prisma.schoolClass.findUnique({ where: { id: dto.classId } }),
+      this.prisma.academicYear.findUnique({ where: { id: dto.academicYearId } }),
+      this.prisma.enrollment.findFirst({ where: { studentId: dto.studentId, classId: dto.classId, academicYearId: dto.academicYearId, status: "ACTIVE" } })
+    ]);
+    if (!student || !schoolClass || !year) throw new NotFoundException("Élève, classe ou année introuvable.");
+    if (schoolClass.academicYearId !== year.id || !enrollment) throw new BadRequestException("L'élève n'est pas inscrit dans cette classe pour cette année.");
+    const date = new Date(dto.date);
+    if (Number.isNaN(date.getTime())) throw new BadRequestException("Date invalide.");
+    return this.prisma.attendanceRecord.upsert({
+      where: { studentId_date: { studentId: student.id, date } },
+      create: { studentId: student.id, classId: schoolClass.id, academicYearId: year.id, date, status: dto.status, reason: dto.reason?.trim() },
+      update: { classId: schoolClass.id, academicYearId: year.id, status: dto.status, reason: dto.reason?.trim() }
+    });
+  }
+
+  async listAttendance(classId?: string, date?: string, studentId?: string) {
+    return this.prisma.attendanceRecord.findMany({
+      where: { ...(classId ? { classId } : {}), ...(studentId ? { studentId } : {}), ...(date ? { date: new Date(date) } : {}) },
+      include: { student: { select: { matricule: true, firstName: true, lastName: true } }, schoolClass: { select: { name: true } } },
+      orderBy: [{ date: "desc" }, { student: { lastName: "asc" } }],
+      take: 500
+    });
+  }
+
 }
