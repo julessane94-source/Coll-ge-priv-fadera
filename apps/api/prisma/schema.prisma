@@ -78,6 +78,8 @@ model AcademicYear {
   classes     SchoolClass[]
   enrollments Enrollment[]
   fees        SchoolFee[]
+  grades      StudentGrade[]
+  attendance  AttendanceRecord[]
   createdAt   DateTime      @default(now())
 }
 
@@ -90,6 +92,8 @@ model SchoolClass {
   academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
   enrollments    Enrollment[]
   fees           SchoolFee[]
+  grades         StudentGrade[]
+  attendance     AttendanceRecord[]
   createdAt      DateTime     @default(now())
 
   @@unique([name, academicYearId])
@@ -109,6 +113,8 @@ model Student {
   enrollments Enrollment[]
   guardians   StudentGuardian[]
   payments    StudentPayment[]
+  grades      StudentGrade[]
+  attendance  AttendanceRecord[]
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
 }
@@ -182,4 +188,43 @@ model StudentPayment {
 
   @@index([studentId, paidAt])
   @@index([feeId])
+}
+
+
+model StudentGrade {
+  id             String       @id @default(uuid())
+  studentId      String
+  classId        String
+  academicYearId String
+  subject        String
+  assessment     String
+  score          Decimal      @db.Decimal(6, 2)
+  maxScore       Decimal      @default(20) @db.Decimal(6, 2)
+  coefficient    Decimal      @default(1) @db.Decimal(5, 2)
+  term           String
+  comment        String?
+  recordedAt     DateTime     @default(now())
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  schoolClass    SchoolClass  @relation(fields: [classId], references: [id])
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+
+  @@index([studentId, academicYearId, term])
+  @@index([classId, subject, term])
+}
+
+model AttendanceRecord {
+  id             String       @id @default(uuid())
+  studentId      String
+  classId        String
+  academicYearId String
+  date           DateTime     @db.Date
+  status         String
+  reason         String?
+  recordedAt     DateTime     @default(now())
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  schoolClass    SchoolClass  @relation(fields: [classId], references: [id])
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+
+  @@unique([studentId, date])
+  @@index([classId, date, status])
 }
