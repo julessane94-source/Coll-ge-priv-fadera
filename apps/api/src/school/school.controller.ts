@@ -11,6 +11,8 @@ import { CreateAcademicYearDto } from "./dto/create-academic-year.dto";
 import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
 import { CreateGuardianDto } from "./dto/create-guardian.dto";
 import { CreateTeacherDto } from "./dto/create-teacher.dto";
+import { CreateSchoolFeeDto } from "./dto/create-school-fee.dto";
+import { CreatePaymentDto } from "./dto/create-payment.dto";
 import { SchoolService } from "./school.service";
 import { CurrentUser, AuthenticatedUser } from "../auth/current-user.decorator";
 
@@ -95,6 +97,24 @@ export class SchoolController {
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
   createEnrollment(@Body() dto: CreateEnrollmentDto) {
     return this.school.createEnrollment(dto);
+  }
+
+  @Get("finance")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "FINANCIER", "SECRETARIAT")
+  listFinance(@Query("classId") classId?: string) {
+    return this.school.listFinance(classId);
+  }
+
+  @Post("finance/fees")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "FINANCIER")
+  createSchoolFee(@Body() dto: CreateSchoolFeeDto) {
+    return this.school.createSchoolFee(dto);
+  }
+
+  @Post("finance/payments")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "FINANCIER", "SECRETARIAT")
+  recordPayment(@Body() dto: CreatePaymentDto) {
+    return this.school.recordPayment(dto);
   }
 
   @Get("teachers")
