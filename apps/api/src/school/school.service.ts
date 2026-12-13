@@ -285,7 +285,7 @@ export class SchoolService {
       include: { students: { include: { student: { include: { enrollments: { where: { status: "ACTIVE" }, include: { academicYear: true, schoolClass: true } }, payments: { include: { fee: { include: { academicYear: true } } }, orderBy: { paidAt: "desc" } } } } } } }
     });
     if (!guardian) throw new NotFoundException("Profil parent introuvable.");
-    return { parent: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, children: guardian.students.map(link => ({ relation: link.relation, student: { id: link.student.id, matricule: link.student.matricule, firstName: link.student.firstName, lastName: link.student.lastName, enrollments: link.student.enrollments, payments: link.student.payments } })) };
+    return { parent: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, children: guardian.students.map(link => ({ relation: link.relation, student: { id: link.student.id, matricule: link.student.matricule, firstName: link.student.firstName, lastName: link.student.lastName, enrollments: link.student.enrollments, payments: link.student.payments, grades: link.student.grades, attendance: link.student.attendance } })) };
   }
 
   listGuardians(q?: string) {
