@@ -29,6 +29,24 @@ export class SchoolController {
     return this.school.getParentPortal(user.id);
   }
 
+  @Get("students/available-accounts")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
+  listUnlinkedStudentAccounts() {
+    return this.school.listUnlinkedStudentAccounts();
+  }
+
+  @Get("student/portal")
+  @Roles("ELEVE")
+  studentPortal(@CurrentUser() user: AuthenticatedUser) {
+    return this.school.getStudentPortal(user.id);
+  }
+
+  @Patch("students/:id/account")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
+  linkStudentAccount(@Param("id") id: string, @Body("userId") userId: string) {
+    return this.school.linkStudentAccount(id, userId);
+  }
+
   @Get("students")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT", "SURVEILLANT_GENERAL", "RESPONSABLE_PEDAGOGIQUE")
   listStudents(@Query("q") q?: string, @Query("classId") classId?: string) {

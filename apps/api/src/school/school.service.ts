@@ -40,7 +40,7 @@ export class SchoolService {
         } : {})
       },
       select: {
-        id: true, matricule: true, firstName: true, lastName: true,
+        id: true, matricule: true, firstName: true, lastName: true, userId: true,
         birthDate: true, birthPlace: true, gender: true, phone: true,
         status: true, createdAt: true,
         enrollments: {
@@ -363,6 +363,45 @@ export class SchoolService {
     if (dto.amount > remaining + 0.001) throw new BadRequestException("Le montant dépasse le solde restant.");
     const receiptNumber = "FDF-REC-" + new Date().getFullYear() + "-" + randomUUID().replace(/-/g,"").slice(0,8).toUpperCase();
     return this.prisma.studentPayment.create({data:{studentId:student.id,feeId:fee.id,amount:dto.amount,method:dto.method.trim(),receiptNumber},include:{student:{select:{matricule:true,firstName:true,lastName:true}},fee:{select:{label:true,amount:true}}}});
+  }
+
+  async listUnlinkedStudentAccounts() {
+    return this.prisma.user.findMany({
+      where: { role: "ELEVE", status: "ACTIVE", studentProfile: null },
+      select: { id: true, email: true, firstName: true, lastName: true },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      take: 300
+    });
+  }
+
+  async getStudentPortal(userId: string) {
+    const student = await this.prisma.student.findUnique({
+      where: { userId },
+      include: {
+        enrollments: { where: { status: "ACTIVE" }, include: { academicYear: { select: { id: true, name: true, isCurrent: true } }, schoolClass: { select: { id: true, name: true, level: true, series: true } } } },
+        grades: { orderBy: { recordedAt: "desc" }, take: 100 },
+        attendance: { orderBy: { date: "desc" }, take: 100 }
+      }
+    });
+    if (!student || student.status !== "ACTIVE") throw new NotFoundException("Aucun dossier élève actif n'est associé à ce compte. Contactez le secrétariat.");
+    return {
+      student: { id: student.id, matricule: student.matricule, firstName: student.firstName, lastName: student.lastName },
+      enrollments: student.enrollments,
+      grades: student.grades,
+      attendance: student.attendance
+    };
+  }
+
+  async linkStudentAccount(studentId: string, userId: string) {
+    const [student, user] = await Promise.all([
+      this.prisma.student.findUnique({ where: { id: studentId }, select: { id: true, userId: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, status: true, studentProfile: { select: { id: true } } } })
+    ]);
+    if (!student) throw new NotFoundException("Dossier élève introuvable.");
+    if (!user || user.role !== "ELEVE" || user.status !== "ACTIVE") throw new BadRequestException("Le compte doit être un compte Élève actif.");
+    if (student.userId && student.userId !== userId) throw new ConflictException("Ce dossier est déjà associé à un autre compte.");
+    if (user.studentProfile && user.studentProfile.id !== studentId) throw new ConflictException("Ce compte est déjà associé à un autre dossier élève.");
+    return this.prisma.student.update({ where: { id: studentId }, data: { userId }, select: { id: true, matricule: true, firstName: true, lastName: true, userId: true } });
   }
 
   async getParentPortal(userId: string) {
