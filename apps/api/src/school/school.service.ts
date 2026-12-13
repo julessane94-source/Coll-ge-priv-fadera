@@ -365,6 +365,15 @@ export class SchoolService {
     return this.prisma.studentPayment.create({data:{studentId:student.id,feeId:fee.id,amount:dto.amount,method:dto.method.trim(),receiptNumber},include:{student:{select:{matricule:true,firstName:true,lastName:true}},fee:{select:{label:true,amount:true}}}});
   }
 
+  async listUnlinkedStudentAccounts() {
+    return this.prisma.user.findMany({
+      where: { role: "ELEVE", status: "ACTIVE", studentProfile: null },
+      select: { id: true, email: true, firstName: true, lastName: true },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      take: 300
+    });
+  }
+
   async getStudentPortal(userId: string) {
     const student = await this.prisma.student.findUnique({
       where: { userId },
