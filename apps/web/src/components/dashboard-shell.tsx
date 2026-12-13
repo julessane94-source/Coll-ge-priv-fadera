@@ -38,7 +38,9 @@ const teacher = [
     { label: "Mes évaluations", href: "/dashboard/progression", icon: "✎" }
   ]}
 ];
-const parent = [{ title: "ESPACE FAMILLE", items: [{ label: "Suivi de mes enfants", href: "/dashboard/parent-space", icon: "♡" }] }];\nconst student = [{ title: "MON ESPACE", items: [{ label: "Mes résultats et présences", href: "/dashboard/student-space", icon: "✎" }] }];\nconst staff = [
+const parent = [{ title: "ESPACE FAMILLE", items: [{ label: "Suivi de mes enfants", href: "/dashboard/parent-space", icon: "♡" }] }];
+const student = [{ title: "MON ESPACE", items: [{ label: "Mes résultats et présences", href: "/dashboard/student-space", icon: "✎" }] }];
+const staff = [
   { title: "MON ESPACE", items: common.concat([
     { label: "Mon espace de travail", href: "/dashboard/workspace", icon: "▦" }
   ])}
@@ -62,7 +64,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const groups = useMemo(() => {
     if (user?.role === "SUPER_ADMIN") return superAdmin;
     if (user?.role === "PRINCIPAL") return direction;
-    if (user?.role === "ENSEIGNANT") return teacher;\n    if (user?.role === "PARENT") return parent;\n    if (user?.role === "ELEVE") return student;
+    if (user?.role === "ENSEIGNANT") return teacher;
+    if (user?.role === "PARENT") return parent;
+    if (user?.role === "ELEVE") return student;
     if (user && ["SURVEILLANT_GENERAL","FINANCIER","SECRETARIAT","RESPONSABLE_PEDAGOGIQUE","BIBLIOTHECAIRE"].includes(user.role)) return staff;
     return direction;
   }, [user]);
