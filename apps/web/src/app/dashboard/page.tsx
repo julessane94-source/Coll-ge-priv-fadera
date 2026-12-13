@@ -19,16 +19,20 @@ const modules = [
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);\n  const [sessionError, setSessionError] = useState("");
 
   useEffect(() => {
     fetch(`${API_URL}/auth/me`, { credentials: "include" })
-      .then(response => {
-        if (!response.ok) throw new Error("unauthorized");
+      .then(async response => {
+        if (response.status === 401) {
+          router.replace("/login");
+          return null;
+        }
+        if (!response.ok) throw new Error("Le service est temporairement indisponible.");
         return response.json();
       })
-      .then(data => setUser(data.user))
-      .catch(() => router.replace("/login"))
+      .then(data => { if (data?.user) setUser(data.user); })
+      .catch(() => setSessionError("Impossible de vérifier votre session pour le moment. Réessayez sans vous déconnecter."))
       .finally(() => setLoading(false));
   }, [router]);
 
