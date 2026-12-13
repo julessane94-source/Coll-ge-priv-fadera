@@ -78,6 +78,12 @@ export class SchoolController {
     return this.school.createGuardian(dto);
   }
 
+  @Post("enrollments/bulk-transition")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
+  bulkTransitionStudents(@Body() body: { sourceClassId: string; targetYearId: string; promotedClassId: string; repeatedClassId?: string; promotedStudentIds: string[]; repeatedStudentIds: string[] }) {
+    return this.school.bulkTransitionStudents(body);
+  }
+
   @Post("enrollments")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
   createEnrollment(@Body() dto: CreateEnrollmentDto) {
