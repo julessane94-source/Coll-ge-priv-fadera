@@ -78,7 +78,6 @@ model AcademicYear {
   classes     SchoolClass[]
   enrollments Enrollment[]
   fees        SchoolFee[]
-  payments    StudentPayment[]
   createdAt   DateTime      @default(now())
 }
 
