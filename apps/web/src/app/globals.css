@@ -1,14 +1,54 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+
 :root {
   color-scheme: light;
-  --navy: #12345b;
-  --blue: #1d5fa7;
-  --pale: #eef4fb;
-  --ink: #1d2939;
-  --muted: #667085;
-  --line: #e4eaf1;
+  --brand-950: #21143d;
+  --brand-900: #2d1b50;
+  --brand-800: #3b2368;
+  --brand-700: #56358e;
+  --brand-600: #7048b5;
+  --brand-500: #8962cf;
+  --brand-100: #f0eafd;
+  --brand-50: #f8f5ff;
+  --ink: #211b2d;
+  --muted: #746d82;
+  --line: #ebe7f1;
+  --surface: #ffffff;
+  --canvas: #f7f5fa;
+  --success: #16845b;
+  --warning: #b7791f;
+  --danger: #c24155;
+  --radius-lg: 20px;
+  --shadow-soft: 0 12px 34px rgba(43, 27, 75, .07);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
-body { background: #f5f7fa; color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: 'DM Sans', 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
 a { color: inherit; text-decoration: none; }
-button { font: inherit; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+::selection { background: #e4d8ff; color: var(--brand-950); }
+:focus-visible { outline: 3px solid #b99af2; outline-offset: 2px; }
+h1,h2,h3 { font-family: 'Manrope', 'DM Sans', sans-serif; letter-spacing: -.035em; }
+.school-page { width: 100%; }
+.school-card, .dashboard-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+.school-eyebrow { color: var(--brand-600); font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+.school-muted { color: var(--muted); }
+.school-button-primary {
+  border: 0; border-radius: 12px; padding: 12px 18px; color: white;
+  background: linear-gradient(135deg, var(--brand-700), var(--brand-500));
+  font-weight: 800; box-shadow: 0 8px 18px rgba(112,72,181,.2);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.school-button-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 24px rgba(112,72,181,.26); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
