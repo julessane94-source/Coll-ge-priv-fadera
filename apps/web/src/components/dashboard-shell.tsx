@@ -38,7 +38,7 @@ const teacher = [
     { label: "Mes évaluations", href: "/dashboard/progression", icon: "✎" }
   ]}
 ];
-const staff = [
+const parent = [{ title: "ESPACE FAMILLE", items: [{ label: "Suivi de mes enfants", href: "/dashboard/parent-space", icon: "♡" }] }];\nconst student = [{ title: "MON ESPACE", items: [{ label: "Mes résultats et présences", href: "/dashboard/student-space", icon: "✎" }] }];\nconst staff = [
   { title: "MON ESPACE", items: common.concat([
     { label: "Mon espace de travail", href: "/dashboard/workspace", icon: "▦" }
   ])}
@@ -62,11 +62,11 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const groups = useMemo(() => {
     if (user?.role === "SUPER_ADMIN") return superAdmin;
     if (user?.role === "PRINCIPAL") return direction;
-    if (user?.role === "ENSEIGNANT") return teacher;
+    if (user?.role === "ENSEIGNANT") return teacher;\n    if (user?.role === "PARENT") return parent;\n    if (user?.role === "ELEVE") return student;
     if (user && ["SURVEILLANT_GENERAL","FINANCIER","SECRETARIAT","RESPONSABLE_PEDAGOGIQUE","BIBLIOTHECAIRE"].includes(user.role)) return staff;
     return direction;
   }, [user]);
-  const title = user?.role === "SUPER_ADMIN" ? "Console Super administrateur" : user?.role === "PRINCIPAL" ? "Espace Direction" : user?.role === "ENSEIGNANT" ? "Espace Enseignant" : "Espace professionnel";
+  const title = user?.role === "SUPER_ADMIN" ? "Console Super administrateur" : user?.role === "PRINCIPAL" ? "Espace Direction" : user?.role === "ENSEIGNANT" ? "Espace Enseignant" : user?.role === "PARENT" ? "Espace Parent" : user?.role === "ELEVE" ? "Espace Élève" : "Espace professionnel";
   const initials = [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join("").toUpperCase();
   return (
     <div className="school-shell">
