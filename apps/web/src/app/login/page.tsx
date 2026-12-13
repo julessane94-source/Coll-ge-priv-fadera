@@ -21,7 +21,7 @@ export default function LoginPage() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password })
+        body: JSON.stringify({ identifier: email.trim(), email: email.includes("@") ? email.trim() : undefined, password })
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -31,7 +31,8 @@ export default function LoginPage() {
           : "Adresse e-mail ou mot de passe incorrect."));
         return;
       }
-      router.replace("/dashboard");
+      if (result.user?.mustChangePassword) router.replace("/change-password");
+      else router.replace(result.user?.role === "PARENT" ? "/parent" : "/dashboard");
     } catch {
       setError("Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.");
     } finally {
@@ -49,8 +50,8 @@ export default function LoginPage() {
         <p style={{ color: "#667085", margin: "0 0 26px", fontSize: 14 }}>Connectez-vous à votre espace de gestion scolaire.</p>
 
         <form onSubmit={event => submit(event)}>
-          <label htmlFor="login-email" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 7 }}>Adresse e-mail</label>
-          <input id="login-email" type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} style={inputStyle} />
+          <label htmlFor="login-email" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 7 }}>E-mail ou numéro de téléphone (parents)</label>
+          <input id="login-email" type="text" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} style={inputStyle} />
           <label htmlFor="login-password" style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 7 }}>Mot de passe</label>
           <input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} style={inputStyle} />
           <button type="submit" disabled={loading} style={{ width: "100%", height: 47, background: "#12345b", color: "white", border: 0, borderRadius: 8, fontWeight: 700, cursor: loading ? "wait" : "pointer" }}>
