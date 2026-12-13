@@ -23,6 +23,29 @@ import { CreatePaymentDto } from "./dto/create-payment.dto";
 export class SchoolService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async getSchoolOverview() {
+    const currentYear = await this.prisma.academicYear.findFirst({
+      where: { isCurrent: true },
+      select: { id: true, name: true }
+    });
+    const [students, classes, teachers, parents, enrollments, grades, attendance, payments] = await Promise.all([
+      this.prisma.student.count({ where: { status: "ACTIVE" } }),
+      this.prisma.schoolClass.count({ where: currentYear ? { academicYearId: currentYear.id } : undefined }),
+      this.prisma.teacher.count({ where: { status: "ACTIVE" } }),
+      this.prisma.guardian.count(),
+      this.prisma.enrollment.count({ where: { status: "ACTIVE", ...(currentYear ? { academicYearId: currentYear.id } : {}) } }),
+      this.prisma.studentGrade.count({ where: currentYear ? { academicYearId: currentYear.id } : undefined }),
+      this.prisma.attendanceRecord.groupBy({ by: ["status"], where: currentYear ? { academicYearId: currentYear.id } : undefined, _count: { _all: true } }),
+      this.prisma.studentPayment.aggregate({ where: currentYear ? { fee: { academicYearId: currentYear.id } } : undefined, _sum: { amount: true } })
+    ]);
+    return {
+      academicYear: currentYear?.name ?? "Aucune année active",
+      students, classes, teachers, parents, enrollments, grades,
+      attendance: attendance.reduce((result, item) => ({ ...result, [item.status]: item._count._all }), {} as Record<string, number>),
+      collectedAmount: Number(payments._sum.amount ?? 0)
+    };
+  }
+
   listStudents(q?: string, classId?: string) {
     const search = q?.trim();
     return this.prisma.student.findMany({
