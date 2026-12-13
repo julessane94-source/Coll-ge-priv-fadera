@@ -64,6 +64,7 @@ model TeacherProfile {
   user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+  assignments    TeacherAssignment[]
 
   @@index([lastName, firstName])
   @@index([status])
@@ -100,6 +101,7 @@ model AcademicYear {
   fees        SchoolFee[]
   grades      StudentGrade[]
   attendance  AttendanceRecord[]
+  assignments TeacherAssignment[]
   createdAt   DateTime      @default(now())
 }
 
@@ -114,6 +116,7 @@ model SchoolClass {
   fees           SchoolFee[]
   grades         StudentGrade[]
   attendance     AttendanceRecord[]
+  assignments    TeacherAssignment[]
   createdAt      DateTime     @default(now())
 
   @@unique([name, academicYearId])
@@ -247,4 +250,23 @@ model AttendanceRecord {
 
   @@unique([studentId, date])
   @@index([classId, date, status])
+}
+
+
+model TeacherAssignment {
+  id               String         @id @default(uuid())
+  teacherProfileId String
+  classId          String
+  academicYearId   String
+  subject          String
+  status           RecordStatus   @default(ACTIVE)
+  teacherProfile   TeacherProfile @relation(fields: [teacherProfileId], references: [id], onDelete: Cascade)
+  schoolClass      SchoolClass    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  academicYear     AcademicYear   @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([teacherProfileId, classId, academicYearId, subject])
+  @@index([teacherProfileId, academicYearId, status])
+  @@index([classId, academicYearId, subject])
 }
