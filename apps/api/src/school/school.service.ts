@@ -256,7 +256,7 @@ export class SchoolService {
 
   async listFinance(classId?: string) {
     const fees = await this.prisma.schoolFee.findMany({ where: classId ? { classId } : undefined, include: { academicYear: { select: { name: true } }, schoolClass: { select: { name: true, level: true } }, payments: { select: { amount: true } } }, orderBy: [{ dueDate: "asc" }, { label: "asc" }] });
-    const students = await this.prisma.student.findMany({ where: { status: "ACTIVE", ...(classId ? { enrollments: { some: { classId, status: "ACTIVE" } } } : {}) }, select: { id: true, matricule: true, firstName: true, lastName: true, payments: { include: { fee: { select: { id: true, label: true, amount: true, academicYear: { select: { name: true } } } } }, orderBy: { paidAt: "desc" } } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], take: 500 });
+    const students = await this.prisma.student.findMany({ where: { status: "ACTIVE", ...(classId ? { enrollments: { some: { classId, status: "ACTIVE" } } } : {}) }, select: { id: true, matricule: true, firstName: true, lastName: true, payments: { include: { fee: { select: { id: true, label: true, amount: true, academicYear: { select: { name: true } } } } }, orderBy: { paidAt: "desc" } }, grades: { orderBy: { recordedAt: "desc" } }, attendance: { orderBy: { date: "desc" }, take: 100 } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], take: 500 });
     return { fees: fees.map(f => ({ ...f, paidAmount: f.payments.reduce((sum,p) => sum + Number(p.amount),0), remaining: Math.max(0, Number(f.amount)-f.payments.reduce((sum,p)=>sum+Number(p.amount),0)) })), students };
   }
 
