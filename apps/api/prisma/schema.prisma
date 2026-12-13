@@ -44,7 +44,7 @@ model User {
   status         RecordStatus    @default(ACTIVE)
   teacherProfile TeacherProfile?
   staffProfile   StaffProfile?
-  guardianProfile Guardian?
+  guardianProfile Guardian?\n  studentProfile  Student?
   mustChangePassword Boolean @default(false)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -124,7 +124,7 @@ model SchoolClass {
 
 model Student {
   id          String             @id @default(uuid())
-  matricule   String             @unique
+  matricule   String             @unique\n  userId      String?            @unique\n  user        User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
   firstName   String
   lastName    String
   birthDate   DateTime?
