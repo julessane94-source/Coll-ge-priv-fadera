@@ -13,7 +13,7 @@ export class AuthService {
 
   async login(identifier: string, password: string) {
     const value = identifier.trim();
-    const normalizedEmail = value.includes("@") ? value.toLowerCase() : `parent.${value.replace(/\\D/g, "")}@parents.fodefadera.local`;
+    const normalizedEmail = value.includes("@") ? value.toLowerCase() : `parent.${value.replace(/\D/g, "")}@parents.fodefadera.local`;
     const user = await this.prisma.user.findUnique({ where: { email: normalizedEmail } });
 
     if (!user || user.status !== "ACTIVE") {
