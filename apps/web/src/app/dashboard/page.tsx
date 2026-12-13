@@ -21,6 +21,8 @@ export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState("");
+  const [counts, setCounts] = useState<{students:number;teachers:number;classes:number;attendance:number}|null>(null);
+  const [dataError, setDataError] = useState("");
 
   useEffect(() => {
     fetch(`${API_URL}/auth/me`, { credentials: "include" })
@@ -36,6 +38,18 @@ export default function DashboardPage() {
       .catch(() => setSessionError("Impossible de vérifier votre session pour le moment. Réessayez sans vous déconnecter."))
       .finally(() => setLoading(false));
   }, [router]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const now = new Date();
+    const date = [now.getFullYear(), String(now.getMonth()+1).padStart(2,"0"), String(now.getDate()).padStart(2,"0")].join("-");
+    Promise.all(["students","teachers","classes","attendance?date="+date].map(path => fetch(API_URL+"/"+path,{credentials:"include"})))
+      .then(async responses => { if (responses.some(r=>!r.ok)) throw new Error("Certains indicateurs ne sont pas accessibles."); return Promise.all(responses.map(r=>r.json())); })
+      .then(([students,teachers,classes,attendance]) => { if(active) setCounts({students:students.length,teachers:teachers.length,classes:classes.length,attendance:attendance.length}); })
+      .catch(e => { if(active) setDataError(e instanceof Error?e.message:"Chargement des indicateurs impossible."); });
+    return () => { active=false; };
+  }, [user]);
 
   async function logout() {
     await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" });
@@ -77,12 +91,11 @@ export default function DashboardPage() {
       <div style={{ maxWidth: 1180, margin: "34px auto", padding: "0 22px" }}>
         <div style={{ color: "#1d5fa7", fontWeight: 700, fontSize: 13, textTransform: "uppercase", letterSpacing: 1 }}>Tableau de bord</div>
         <h1 style={{ color: "#12345b", fontSize: 29, margin: "8px 0" }}>Bienvenue, {user.firstName}</h1>
-        <p style={{ color: "#667085", margin: "0 0 28px" }}>Votre session est authentifiée. Les indicateurs apparaîtront après la configuration des données scolaires.</p>
+        <p style={{ color: "#667085", margin: "0 0 28px" }}>Vue actualisée des données de votre établissement.</p>
+        {dataError && <p role="status" style={{color:"#9a6700",background:"#fff7e6",padding:12,borderRadius:8}}>{dataError}</p>}
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14, marginBottom: 30 }}>
-          {["Élèves inscrits", "Enseignants", "Classes", "Présences du jour"].map(label => <article key={label} style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20 }}>
-            <div style={{ color: "#667085", fontSize: 13 }}>{label}</div>
-            <div style={{ color: "#12345b", fontSize: 29, fontWeight: 700, margin: "10px 0 4px" }}>—</div>
-            <div style={{ color: "#98a2b3", fontSize: 12 }}>En attente des données</div>
+          {[["Élèves inscrits",counts?.students],["Enseignants",counts?.teachers],["Classes",counts?.classes],["Présences du jour",counts?.attendance]].map(([label,value]) => <article key={label} style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20 }}>
+            <div style={{ color: "#667085", fontSize: 13 }}>{label}</div><div style={{ color: "#12345b", fontSize: 29, fontWeight: 700, margin: "10px 0 4px" }}>{counts ? value : "…"}</div><div style={{ color: "#98a2b3", fontSize: 12 }}>{counts ? "Données actualisées" : "Chargement des données"}</div>
           </article>)}
         </section>
         <h2 style={{ color: "#12345b", fontSize: 20 }}>Modules de l'établissement</h2>
@@ -97,7 +110,7 @@ export default function DashboardPage() {
             const style = { background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20, display: "block" as const };
             return index === 0
               ? <a key={title} href="/dashboard/students" style={style}>{content}</a>
-              : <article key={title} style={style}>{content}</article>;
+              : <a key={title} href={index===1?"/dashboard/classes":index===2?"/dashboard/progression":index===3?"/dashboard/finance":index===4?"/dashboard/teachers":"/dashboard/guardians"} style={{...style,textDecoration:"none"}}>{content}</a>;
           })}
         </section>
         <section style={{ marginTop: 18, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(250px,1fr))", gap: 14 }}>
