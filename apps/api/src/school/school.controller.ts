@@ -11,6 +11,8 @@ import { CreateAcademicYearDto } from "./dto/create-academic-year.dto";
 import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
 import { CreateGuardianDto } from "./dto/create-guardian.dto";
 import { CreateTeacherDto } from "./dto/create-teacher.dto";
+import { CreateStaffDto } from "./dto/create-staff.dto";
+import { UpdateStaffDto } from "./dto/update-staff.dto";
 import { CreateSchoolFeeDto } from "./dto/create-school-fee.dto";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
 import { SchoolService } from "./school.service";
@@ -140,6 +142,24 @@ export class SchoolController {
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT")
   recordAttendance(@Body() dto: { studentId: string; classId: string; academicYearId: string; date: string; status: string; reason?: string }) {
     return this.school.recordAttendance(dto);
+  }
+
+  @Get("staff")
+  @Roles("PRINCIPAL", "SUPER_ADMIN")
+  listStaff(@Query("q") q?: string) {
+    return this.school.listStaff(q);
+  }
+
+  @Post("staff")
+  @Roles("PRINCIPAL", "SUPER_ADMIN")
+  createStaff(@Body() dto: CreateStaffDto) {
+    return this.school.createStaff(dto);
+  }
+
+  @Patch("staff/:id")
+  @Roles("PRINCIPAL", "SUPER_ADMIN")
+  updateStaff(@Param("id") id: string, @Body() dto: UpdateStaffDto) {
+    return this.school.updateStaff(id, dto);
   }
 
   @Get("teachers")
