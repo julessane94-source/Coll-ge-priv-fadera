@@ -43,6 +43,8 @@ model User {
   role           UserRole
   status         RecordStatus    @default(ACTIVE)
   teacherProfile TeacherProfile?
+  guardianProfile Guardian?
+  mustChangePassword Boolean @default(false)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 }
@@ -116,6 +118,8 @@ model Guardian {
   email     String?
   address   String?
   students  StudentGuardian[]
+  userId    String?            @unique
+  user      User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt DateTime           @default(now())
 }
 
