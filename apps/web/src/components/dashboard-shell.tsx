@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const groups = [
   { title: "GÉNÉRAL", items: [{ label: "Vue d'ensemble", href: "/dashboard", icon: "⌂" }] },
@@ -20,6 +20,7 @@ const groups = [
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [pathname]);
   return (
     <div className="school-shell">
       <style jsx global>{`
@@ -59,7 +60,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         <nav aria-label="Navigation principale">
           {groups.map(group => <div className="school-nav-group" key={group.title}>
             <div className="school-nav-title">{group.title}</div>
-            {group.items.map(item => <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className={`school-nav-link ${pathname === item.href ? "active" : ""}`}>
+            {group.items.map(item => <Link key={item.href} href={item.href} className={`school-nav-link ${pathname === item.href ? "active" : ""}`}>
               <span className="school-nav-icon">{item.icon}</span><span>{item.label}</span>
             </Link>)}
           </div>)}
