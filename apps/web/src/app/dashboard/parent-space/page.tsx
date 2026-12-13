@@ -1,0 +1,31 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+const API=process.env.NEXT_PUBLIC_API_URL??"http://localhost:4000/api";
+type Child={relation:string;student:{id:string;matricule:string;firstName:string;lastName:string;enrollments:Array<{academicYear:{name:string};schoolClass:{name:string;level:string}}> ;payments:Array<{id:string;amount:string|number;paidAt:string;receiptNumber:string;fee:{label:string;amount:string|number}}> ;grades:Array<{id:string;subject:string;assessment:string;score:string|number;maxScore:string|number;term:string;recordedAt:string}> ;attendance:Array<{id:string;date:string;status:string;reason?:string|null}>}};
+type Portal={parent:{firstName:string;lastName:string;phone:string};children:Child[]};
+const card:React.CSSProperties={background:"#fff",border:"1px solid #ebe7f1",borderRadius:20,padding:20,boxShadow:"0 12px 34px rgba(43,27,75,.06)"};
+const money=(v:string|number)=>new Intl.NumberFormat("fr-FR").format(Number(v)||0)+" F CFA";
+export default function ParentSpace(){
+ const router=useRouter();const [data,setData]=useState<Portal|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
+ useEffect(()=>{let alive=true;fetch(API+"/parent/portal",{credentials:"include"}).then(async r=>{if(r.status===401){router.replace("/login");return null;}if(r.status===403){router.replace("/dashboard");return null;}if(!r.ok)throw new Error("Votre espace parent n'a pas pu être chargé.");return r.json();}).then(d=>{if(alive&&d)setData(d);}).catch(e=>{if(alive)setError(e instanceof Error?e.message:"Erreur de chargement.");}).finally(()=>{if(alive)setLoading(false);});return()=>{alive=false;};},[router]);
+ const stats=useMemo(()=>{const children=data?.children??[];return {children:children.length,grades:children.reduce((n,c)=>n+c.student.grades.length,0),attendance:children.reduce((n,c)=>n+c.student.attendance.length,0),payments:children.reduce((n,c)=>n+c.student.payments.reduce((s,p)=>s+Number(p.amount),0),0)};},[data]);
+ if(loading)return <main style={{color:"#746d82"}}>Chargement de votre espace famille…</main>;
+ if(error||!data)return <main><section style={card}><h1 style={{color:"#38235e"}}>Espace Parent</h1><p style={{color:"#746d82"}}>{error||"Aucune donnée disponible."}</p></section></main>;
+ return <main style={{color:"#211b2d"}}>
+ <header style={{background:"linear-gradient(120deg,#2b1b4b,#6846a4 72%,#9875d2)",color:"white",padding:"28px 30px",borderRadius:22,marginBottom:22,boxShadow:"0 15px 36px #39245d24"}}>
+ <div style={{fontSize:10,fontWeight:800,letterSpacing:2,opacity:.8}}>PORTAIL FAMILLE · FODÉ FADERA</div><h1 style={{fontSize:"clamp(26px,4vw,36px)",margin:"9px 0"}}>Bonjour {data.parent.firstName} 👋</h1><p style={{margin:0,opacity:.85,fontSize:14}}>Retrouvez en un seul endroit la scolarité, les résultats et le suivi de vos enfants.</p>
+ </header>
+ <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(165px,1fr))",gap:13,marginBottom:22}}>
+ {[["Enfants suivis",stats.children],["Notes publiées",stats.grades],["Présences suivies",stats.attendance],["Paiements enregistrés",money(stats.payments)]].map(([label,value])=><article key={String(label)} style={card}><div style={{fontSize:12,color:"#746d82"}}>{label}</div><strong style={{display:"block",fontSize:25,marginTop:9,color:"#39245d"}}>{value}</strong></article>)}
+ </section>
+ <div style={{display:"grid",gap:18}}>{data.children.map(({relation,student})=>{const enrollment=student.enrollments[0];const recentGrades=student.grades.slice(0,5);const recentAttendance=student.attendance.slice(0,5);const totalPaid=student.payments.reduce((s,p)=>s+Number(p.amount),0);return <section key={student.id} style={card}>
+ <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"center"}}><div><div style={{fontSize:10,color:"#7048b5",fontWeight:800,letterSpacing:1.3}}>DOSSIER ÉLÈVE · {relation}</div><h2 style={{fontSize:23,margin:"6px 0",color:"#30204c"}}>{student.lastName} {student.firstName}</h2><p style={{margin:0,color:"#746d82",fontSize:12}}>Matricule : {student.matricule} · {enrollment?enrollment.schoolClass.name+" · "+enrollment.academicYear.name:"Aucune inscription active"}</p></div><span style={{background:"#f0eafd",color:"#56358e",padding:"8px 12px",borderRadius:99,fontSize:11,fontWeight:800}}>{enrollment?.schoolClass.level??"Élève"}</span></div>
+ <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14,marginTop:20}}>
+ <div style={{background:"#faf8fd",borderRadius:14,padding:15}}><h3 style={{fontSize:14,margin:"0 0 12px",color:"#39245d"}}>Dernières notes</h3>{recentGrades.length?recentGrades.map(g=><div key={g.id} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"8px 0",borderTop:"1px solid #eee8f6",fontSize:12}}><span>{g.subject} · {g.assessment}</span><strong>{g.score}/{g.maxScore}</strong></div>):<p style={{fontSize:12,color:"#746d82"}}>Aucune note publiée.</p>}</div>
+ <div style={{background:"#faf8fd",borderRadius:14,padding:15}}><h3 style={{fontSize:14,margin:"0 0 12px",color:"#39245d"}}>Présences récentes</h3>{recentAttendance.length?recentAttendance.map(a=><div key={a.id} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"8px 0",borderTop:"1px solid #eee8f6",fontSize:12}}><span>{new Date(a.date).toLocaleDateString("fr-FR")}</span><strong>{a.status}</strong></div>):<p style={{fontSize:12,color:"#746d82"}}>Aucun relevé de présence.</p>}</div>
+ <div style={{background:"#faf8fd",borderRadius:14,padding:15}}><h3 style={{fontSize:14,margin:"0 0 12px",color:"#39245d"}}>Suivi des paiements</h3><strong style={{fontSize:22,color:"#39245d"}}>{money(totalPaid)}</strong><p style={{fontSize:11,color:"#746d82",margin:"5px 0 0"}}>Total des versements enregistrés</p>{student.payments.slice(0,3).map(p=><div key={p.id} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"8px 0",borderTop:"1px solid #eee8f6",fontSize:12,marginTop:8}}><span>{p.fee.label} · {new Date(p.paidAt).toLocaleDateString("fr-FR")}</span><strong>{money(p.amount)}</strong></div>)}</div>
+ </div></section>})}</div>
+ <p style={{fontSize:11,color:"#81798d",marginTop:18}}>Les informations affichées sont limitées aux enfants rattachés à votre compte parent.</p>
+ </main>;
+}
