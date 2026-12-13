@@ -11,7 +11,8 @@ const groups = [
     { label: "Classes", href: "/dashboard/classes", icon: "▦" },
     { label: "Passage / redoublement", href: "/dashboard/progression", icon: "⇧" },
     { label: "Années scolaires", href: "/dashboard/academic-years", icon: "◷" },
-    { label: "Parents & responsables", href: "/dashboard/guardians", icon: "♡" }
+    { label: "Parents & responsables", href: "/dashboard/guardians", icon: "♡" },
+    { label: "Mensualités & paiements", href: "/dashboard/finance", icon: "₣" }
   ]},
   { title: "ÉQUIPE", items: [{ label: "Enseignants & personnel", href: "/dashboard/teachers", icon: "♙" }] }
 ];
