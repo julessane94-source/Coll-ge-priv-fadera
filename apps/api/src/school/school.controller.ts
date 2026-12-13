@@ -12,11 +12,18 @@ import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
 import { CreateGuardianDto } from "./dto/create-guardian.dto";
 import { CreateTeacherDto } from "./dto/create-teacher.dto";
 import { SchoolService } from "./school.service";
+import { CurrentUser, AuthenticatedUser } from "../auth/current-user.decorator";
 
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class SchoolController {
   constructor(private readonly school: SchoolService) {}
+
+  @Get("parent/portal")
+  @Roles("PARENT")
+  parentPortal(@CurrentUser() user: AuthenticatedUser) {
+    return this.school.getParentPortal(user.id);
+  }
 
   @Get("students")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT", "SURVEILLANT_GENERAL", "RESPONSABLE_PEDAGOGIQUE")
