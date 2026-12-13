@@ -1,0 +1,12 @@
+"use client";
+import { useEffect,useState } from "react";
+import { useRouter } from "next/navigation";
+const API=process.env.NEXT_PUBLIC_API_URL??"http://localhost:4000/api";
+type User={firstName:string;lastName:string;role:string};
+const names:Record<string,string>={SURVEILLANT_GENERAL:"Surveillant général",FINANCIER:"Responsable financier",SECRETARIAT:"Secrétariat",RESPONSABLE_PEDAGOGIQUE:"Responsable pédagogique",BIBLIOTHECAIRE:"Bibliothécaire"};
+const links:Record<string,[string,string][]>={FINANCIER:[["Suivi financier","/dashboard/finance"]],SECRETARIAT:[["Élèves et inscriptions","/dashboard/students"],["Parents et responsables","/dashboard/guardians"]],SURVEILLANT_GENERAL:[["Classes","/dashboard/classes"]],RESPONSABLE_PEDAGOGIQUE:[["Classes","/dashboard/classes"],["Progression scolaire","/dashboard/progression"],["Affectations du personnel","/dashboard/teachers"]],BIBLIOTHECAIRE:[]};
+export default function StaffWorkspace(){const router=useRouter();const [user,setUser]=useState<User|null>(null);const [loading,setLoading]=useState(true);
+useEffect(()=>{fetch(API+"/auth/me",{credentials:"include"}).then(async r=>{if(r.status===401){router.replace("/login");return null;}if(!r.ok)throw new Error();return r.json();}).then(d=>{if(d?.user){if(!names[d.user.role]){router.replace("/dashboard");return;}setUser(d.user);}}).catch(()=>router.replace("/login")).finally(()=>setLoading(false));},[router]);
+if(loading||!user)return <p style={{color:"#64748b"}}>Vérification de vos autorisations…</p>;
+return <main style={{color:"#17324f"}}><header style={{background:"#12345b",color:"white",padding:25,borderRadius:17,marginBottom:22}}><div style={{fontSize:11,letterSpacing:2,fontWeight:800,opacity:.8}}>ESPACE PROFESSIONNEL</div><h1 style={{fontSize:30,margin:"9px 0"}}>{names[user.role]}</h1><p style={{margin:0,opacity:.85}}>Bienvenue {user.firstName} {user.lastName}. Les modules visibles dépendent de votre fonction.</p></header><section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:14}}>{(links[user.role]||[]).map(([label,href])=><a key={href} href={href} style={{background:"white",border:"1px solid #e3eaf2",borderRadius:14,padding:20,textDecoration:"none",color:"#17324f",fontWeight:700}}>{label}<div style={{fontSize:12,color:"#1d5fa7",marginTop:12}}>Ouvrir →</div></a>)}</section>{user.role==="BIBLIOTHECAIRE"&&<p style={{background:"white",padding:18,borderRadius:12,color:"#64748b"}}>Le module de gestion de bibliothèque sera activé après la mise en place du catalogue et des prêts.</p>}</main>;
+}
