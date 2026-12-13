@@ -2,8 +2,6 @@ ALTER TABLE "User" ADD COLUMN "mustChangePassword" BOOLEAN NOT NULL DEFAULT fals
 ALTER TABLE "Guardian" ADD COLUMN "userId" TEXT;
 CREATE UNIQUE INDEX "Guardian_userId_key" ON "Guardian"("userId");
 ALTER TABLE "Guardian" ADD CONSTRAINT "Guardian_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE "AcademicYear" ADD COLUMN IF NOT EXISTS "_unused" BOOLEAN;
-ALTER TABLE "AcademicYear" DROP COLUMN IF EXISTS "_unused";
 CREATE TABLE "SchoolFee" (
   "id" TEXT NOT NULL,
   "label" TEXT NOT NULL,
