@@ -282,7 +282,7 @@ export class SchoolService {
   async getParentPortal(userId: string) {
     const guardian = await this.prisma.guardian.findUnique({
       where: { userId },
-      include: { students: { include: { student: { include: { enrollments: { where: { status: "ACTIVE" }, include: { academicYear: true, schoolClass: true } }, payments: { include: { fee: { include: { academicYear: true } } }, orderBy: { paidAt: "desc" } } } } } } }
+      include: { students: { include: { student: { include: { enrollments: { where: { status: "ACTIVE" }, include: { academicYear: true, schoolClass: true } }, payments: { include: { fee: { include: { academicYear: true } } }, orderBy: { paidAt: "desc" } }, grades: { orderBy: { recordedAt: "desc" } }, attendance: { orderBy: { date: "desc" }, take: 100 } } } } } }
     });
     if (!guardian) throw new NotFoundException("Profil parent introuvable.");
     return { parent: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, children: guardian.students.map(link => ({ relation: link.relation, student: { id: link.student.id, matricule: link.student.matricule, firstName: link.student.firstName, lastName: link.student.lastName, enrollments: link.student.enrollments, payments: link.student.payments, grades: link.student.grades, attendance: link.student.attendance } })) };
