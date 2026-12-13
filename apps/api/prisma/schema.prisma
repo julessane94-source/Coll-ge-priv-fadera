@@ -43,6 +43,7 @@ model User {
   role           UserRole
   status         RecordStatus    @default(ACTIVE)
   teacherProfile TeacherProfile?
+  staffProfile   StaffProfile?
   guardianProfile Guardian?
   mustChangePassword Boolean @default(false)
   createdAt      DateTime        @default(now())
@@ -61,6 +62,25 @@ model TeacherProfile {
   hiredAt        DateTime?
   status         RecordStatus @default(ACTIVE)
   user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([lastName, firstName])
+  @@index([status])
+}
+
+model StaffProfile {
+  id             String       @id @default(uuid())
+  userId         String       @unique
+  employeeNumber String?      @unique
+  firstName      String
+  lastName       String
+  email          String       @unique
+  phone          String
+  jobTitle       String
+  hiredAt        DateTime?
+  status         RecordStatus @default(ACTIVE)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 

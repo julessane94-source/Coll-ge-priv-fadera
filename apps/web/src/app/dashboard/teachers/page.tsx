@@ -1,89 +1,47 @@
 "use client";
-
-import { FormEvent, useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
-type Teacher = { id: string; firstName: string; lastName: string; email?: string | null; phone: string; employeeNumber?: string | null; specialty?: string | null; hiredAt?: string | null; status: string };
-const field = { display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", color: "#1d2939", background: "white" };
-
-export default function TeachersPage() {
-  const router = useRouter();
-  const [items, setItems] = useState<Teacher[]>([]);
-  const [query, setQuery] = useState("");
-  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", employeeNumber: "", specialty: "", hiredAt: "" });
-  const [showForm, setShowForm] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
-  async function load() {
-    setLoading(true); setError("");
-    try {
-      const response = await fetch(`${API_URL}/teachers?q=${encodeURIComponent(query)}`, { credentials: "include" });
-      if (response.status === 401) { router.replace("/login"); return; }
-      if (!response.ok) throw new Error("Impossible de charger le personnel.");
-      setItems(await response.json());
-    } catch (e) { setError(e instanceof Error ? e.message : "Une erreur est survenue."); }
-    finally { setLoading(false); }
-  }
-  useEffect(() => { load(); }, [query]);
-
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaving(true); setError(""); setSuccess("");
-    try {
-      const response = await fetch(`${API_URL}/teachers`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, email: form.email || undefined, employeeNumber: form.employeeNumber || undefined, specialty: form.specialty || undefined, hiredAt: form.hiredAt || undefined })
-      });
-      if (response.status === 401) { router.replace("/login"); return; }
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(" ") : data.message || "L'enregistrement a échoué.");
-      setSuccess("Dossier enseignant enregistré. Aucun compte de connexion n'a été créé.");
-      setForm({ firstName: "", lastName: "", email: "", phone: "", employeeNumber: "", specialty: "", hiredAt: "" });
-      setShowForm(false); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Une erreur est survenue."); }
-    finally { setSaving(false); }
-  }
-
-  return <main style={{ minHeight: "100vh" }}>
-    <header style={{ background: "#12345b", color: "white", padding: "18px 22px" }}>
-      <div style={{ maxWidth: 1180, margin: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-        <div><div style={{ fontSize: 11, letterSpacing: 2, opacity: .8 }}>COLLÈGE PRIVÉ</div><strong style={{ fontSize: 21 }}>FODÉ FADERA</strong><div style={{ fontSize: 12, opacity: .8 }}>Sédhiou · Sénégal</div></div>
-        <Link href="/dashboard" style={{ color: "white", border: "1px solid #ffffff66", borderRadius: 8, padding: "9px 12px", fontSize: 13 }}>← Tableau de bord</Link>
-      </div>
-    </header>
-    <div style={{ maxWidth: 1180, margin: "30px auto", padding: "0 22px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
-        <div><div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>RESSOURCES HUMAINES</div><h1 style={{ color: "#12345b", margin: "6px 0" }}>Enseignants et personnel</h1><p style={{ color: "#667085", margin: 0, fontSize: 14 }}>Dossiers administratifs et coordonnées du personnel enseignant.</p></div>
-        <button onClick={() => setShowForm(!showForm)} style={{ border: 0, borderRadius: 8, padding: "11px 16px", background: "#12345b", color: "white", fontWeight: 700, cursor: "pointer" }}>+ Nouvel enseignant</button>
-      </div>
-      <p style={{ color: "#667085", fontSize: 12, marginTop: 12 }}>La création d'un dossier ne crée pas de compte utilisateur. Les accès seront attribués ultérieurement par une procédure sécurisée.</p>
-      {error && <div role="alert" style={{ marginTop: 16, background: "#fef3f2", color: "#b42318", border: "1px solid #fecdca", padding: 12, borderRadius: 8 }}>{error}</div>}
-      {success && <div role="status" style={{ marginTop: 16, background: "#ecfdf3", color: "#027a48", border: "1px solid #abefc6", padding: 12, borderRadius: 8 }}>{success}</div>}
-      {showForm && <form onSubmit={create} style={{ marginTop: 20, padding: 20, background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
-        <h2 style={{ color: "#12345b", fontSize: 18, margin: "0 0 15px" }}>Nouveau dossier enseignant</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 13 }}>
-          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Prénom *<input required value={form.firstName} onChange={e => setForm(v => ({ ...v, firstName: e.target.value }))} style={field} /></label>
-          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Nom *<input required value={form.lastName} onChange={e => setForm(v => ({ ...v, lastName: e.target.value }))} style={field} /></label>
-          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Téléphone *<input required type="tel" value={form.phone} onChange={e => setForm(v => ({ ...v, phone: e.target.value }))} style={field} /></label>
-          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>E-mail<input type="email" value={form.email} onChange={e => setForm(v => ({ ...v, email: e.target.value }))} style={field} /></label>
-          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Matricule personnel<input value={form.employeeNumber} onChange={e => setForm(v => ({ ...v, employeeNumber: e.target.value }))} style={field} /></label>
-          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Spécialité / discipline<input value={form.specialty} onChange={e => setForm(v => ({ ...v, specialty: e.target.value }))} style={field} /></label>
-          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Date de recrutement<input type="date" value={form.hiredAt} onChange={e => setForm(v => ({ ...v, hiredAt: e.target.value }))} style={field} /></label>
-        </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 15 }}><button disabled={saving} style={{ background: "#1d5fa7", color: "white", border: 0, borderRadius: 8, padding: "11px 18px", fontWeight: 700 }}>{saving ? "Enregistrement..." : "Enregistrer"}</button></div>
-      </form>}
-      <div style={{ margin: "22px 0 14px" }}><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher par nom, téléphone, e-mail ou matricule..." style={{ width: "100%", height: 44, border: "1px solid #d0d5dd", borderRadius: 8, padding: "0 12px", background: "white", color: "#1d2939" }} /></div>
-      <div style={{ color: "#667085", fontSize: 13, marginBottom: 10 }}>{items.length} dossier(s)</div>
-      <div style={{ overflowX: "auto", background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
-          <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: "#475467", fontSize: 12 }}><th style={{ padding: 13 }}>ENSEIGNANT</th><th style={{ padding: 13 }}>MATRICULE</th><th style={{ padding: 13 }}>DISCIPLINE</th><th style={{ padding: 13 }}>TÉLÉPHONE</th><th style={{ padding: 13 }}>STATUT</th></tr></thead>
-          <tbody>{loading ? <tr><td colSpan={5} style={{ padding: 24, textAlign: "center", color: "#667085" }}>Chargement...</td></tr> : items.length === 0 ? <tr><td colSpan={5} style={{ padding: 28, textAlign: "center", color: "#667085" }}>Aucun dossier enregistré.</td></tr> : items.map(t => <tr key={t.id} style={{ borderTop: "1px solid #eef2f6", color: "#344054", fontSize: 14 }}><td style={{ padding: 13, fontWeight: 700, color: "#12345b" }}>{t.lastName.toUpperCase()} {t.firstName}<div style={{ color: "#667085", fontWeight: 400, fontSize: 12 }}>{t.email || "—"}</div></td><td style={{ padding: 13 }}>{t.employeeNumber || "—"}</td><td style={{ padding: 13 }}>{t.specialty || "—"}</td><td style={{ padding: 13 }}>{t.phone}</td><td style={{ padding: 13 }}>{t.status === "ACTIVE" ? "Actif" : "Inactif"}</td></tr>)}</tbody>
-        </table>
-      </div>
-    </div>
-  </main>;
+import {FormEvent,useEffect,useState} from "react";
+import {useRouter} from "next/navigation";
+const API=process.env.NEXT_PUBLIC_API_URL??"http://localhost:4000/api";
+const roles=[
+ {value:"SURVEILLANT_GENERAL",label:"Surveillant général"},
+ {value:"FINANCIER",label:"Comptable / Responsable financier"},
+ {value:"SECRETARIAT",label:"Secrétariat"},
+ {value:"RESPONSABLE_PEDAGOGIQUE",label:"Responsable pédagogique"},
+ {value:"BIBLIOTHECAIRE",label:"Bibliothécaire"},
+ {value:"ENSEIGNANT",label:"Enseignant"}
+];
+type Staff={id:string;firstName:string;lastName:string;email:string;phone:string;employeeNumber?:string|null;jobTitle:string;status:string;role:string;user?:{role:string;mustChangePassword:boolean}};
+const blank={firstName:"",lastName:"",email:"",phone:"",employeeNumber:"",jobTitle:"",role:"SURVEILLANT_GENERAL",hiredAt:""};
+const field={display:"block",width:"100%",height:46,marginTop:7,padding:"0 12px",border:"1px solid #d8e2ee",borderRadius:10,color:"#17324f",background:"#fff",fontSize:14} as const;
+const card={background:"#fff",padding:20,border:"1px solid #e5ebf2",borderRadius:17,boxShadow:"0 8px 24px #183b5b08"} as const;
+const moneyless=(role:string)=>roles.find(r=>r.value===role)?.label||role;
+export default function StaffPage(){
+ const router=useRouter();const [items,setItems]=useState<Staff[]>([]);const [query,setQuery]=useState("");const [form,setForm]=useState(blank);
+ const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState("");const [success,setSuccess]=useState("");const [temporaryPassword,setTemporaryPassword]=useState("");const [editing,setEditing]=useState<string|null>(null);
+ async function load(){setLoading(true);setError("");try{const r=await fetch(API+"/staff?q="+encodeURIComponent(query),{credentials:"include"});if(r.status===401){router.replace("/login");return;}if(!r.ok)throw new Error("Impossible de charger les dossiers du personnel.");setItems(await r.json());}catch(e){setError(e instanceof Error?e.message:"Erreur de chargement.");}finally{setLoading(false);}}
+ useEffect(()=>{load();},[query]);
+ async function create(e:FormEvent){e.preventDefault();setSaving(true);setError("");setSuccess("");setTemporaryPassword("");try{const r=await fetch(API+"/staff",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,email:form.email.trim().toLowerCase(),employeeNumber:form.employeeNumber||undefined,hiredAt:form.hiredAt||undefined})});const d=await r.json().catch(()=>({}));if(r.status===401){router.replace("/login");return;}if(!r.ok)throw new Error(Array.isArray(d.message)?d.message.join(" "):d.message||"Création impossible.");setTemporaryPassword(d.temporaryPassword||"");setSuccess("Compte et dossier du personnel créés. Le mot de passe provisoire ne sera affiché qu'une seule fois.");setForm(blank);await load();}catch(e){setError(e instanceof Error?e.message:"Erreur.");}finally{setSaving(false);}}
+ async function toggleStatus(item:Staff){const status=item.status==="ACTIVE"?"INACTIVE":"ACTIVE";if(!confirm(status==="INACTIVE"?"Désactiver ce compte ? La personne ne pourra plus se connecter.":"Réactiver ce compte ?"))return;try{const r=await fetch(API+"/staff/"+item.id,{method:"PATCH",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||"Modification impossible.");setSuccess(status==="INACTIVE"?"Compte désactivé.":"Compte réactivé.");await load();}catch(e){setError(e instanceof Error?e.message:"Erreur.");}}
+ return <main style={{color:"#17324f"}}>
+  <header style={{marginBottom:24}}><div style={{fontSize:12,fontWeight:800,letterSpacing:1.5,color:"#3476ad"}}>RESSOURCES HUMAINES · ACCÈS SÉCURISÉS</div><h1 style={{fontSize:"clamp(27px,4vw,36px)",margin:"8px 0",color:"#102f50"}}>Personnel et gestion des accès</h1><p style={{color:"#6b7d91",margin:0}}>Créez les comptes des surveillants, agents administratifs, enseignants et responsables.</p></header>
+  <section style={{...card,marginBottom:20}}><div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"center"}}><div><h2 style={{margin:"0 0 5px",fontSize:20}}>Créer un membre du personnel</h2><p style={{margin:0,color:"#718096",fontSize:13}}>Un compte nominatif est créé immédiatement avec changement obligatoire du mot de passe à la première connexion.</p></div><span style={{background:"#eaf3fc",color:"#225c8e",padding:"8px 12px",borderRadius:999,fontSize:12,fontWeight:800}}>Création de compte</span></div>
+   <form onSubmit={create} style={{marginTop:18}}><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:14}}>
+    <label>Prénom *<input required value={form.firstName} onChange={e=>setForm(v=>({...v,firstName:e.target.value}))} style={field}/></label>
+    <label>Nom *<input required value={form.lastName} onChange={e=>setForm(v=>({...v,lastName:e.target.value}))} style={field}/></label>
+    <label>E-mail professionnel *<input required type="email" value={form.email} onChange={e=>setForm(v=>({...v,email:e.target.value}))} style={field}/></label>
+    <label>Téléphone *<input required type="tel" value={form.phone} onChange={e=>setForm(v=>({...v,phone:e.target.value}))} style={field}/></label>
+    <label>Fonction / poste *<input required placeholder="Ex. Surveillant de cour" value={form.jobTitle} onChange={e=>setForm(v=>({...v,jobTitle:e.target.value}))} style={field}/></label>
+    <label>Rôle d'accès *<select required value={form.role} onChange={e=>setForm(v=>({...v,role:e.target.value}))} style={field}>{roles.map(r=><option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
+    <label>Matricule<input value={form.employeeNumber} onChange={e=>setForm(v=>({...v,employeeNumber:e.target.value}))} style={field}/></label>
+    <label>Date de recrutement<input type="date" value={form.hiredAt} onChange={e=>setForm(v=>({...v,hiredAt:e.target.value}))} style={field}/></label>
+   </div><div style={{display:"flex",justifyContent:"flex-end",marginTop:16}}><button disabled={saving} style={{background:"#123f68",color:"#fff",border:0,borderRadius:11,padding:"13px 20px",fontWeight:800,cursor:"pointer"}}>{saving?"Création en cours…":"Créer le compte et le dossier"}</button></div></form>
+  </section>
+  {error&&<p role="alert" style={{background:"#fff1f0",color:"#b42318",padding:13,borderRadius:10}}>{error}</p>}
+  {success&&<p role="status" style={{background:"#ecfdf3",color:"#027a48",padding:13,borderRadius:10}}>{success}</p>}
+  {temporaryPassword&&<section style={{...card,border:"1px solid #a6e4c3",marginBottom:20}}><h3 style={{margin:"0 0 8px",color:"#087443"}}>Mot de passe provisoire — à communiquer au membre du personnel</h3><p style={{margin:"0 0 12px",fontSize:13,color:"#52677e"}}>Copiez-le maintenant et transmettez-le par un canal privé. Il devra être changé dès la première connexion.</p><div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}><code style={{background:"#f3f7fa",padding:12,borderRadius:8,fontSize:16,wordBreak:"break-all"}}>{temporaryPassword}</code><button onClick={()=>navigator.clipboard.writeText(temporaryPassword)} style={{border:0,borderRadius:9,padding:12,background:"#087c65",color:"white",fontWeight:700}}>Copier</button></div></section>}
+  <section style={card}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:16}}><div><h2 style={{margin:0,fontSize:20}}>Annuaire du personnel</h2><p style={{margin:"5px 0 0",fontSize:13,color:"#718096"}}>{items.length} compte(s) enregistré(s)</p></div><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher un nom, rôle, e-mail…" style={{...field,margin:0,width:"min(100%,320px)"}}/></div>
+   <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:760}}><thead><tr>{["PERSONNEL","FONCTION","RÔLE D'ACCÈS","CONTACT","STATUT","ACTION"].map(x=><th key={x} style={{textAlign:"left",padding:12,background:"#f4f7fb",fontSize:11,color:"#52677e",whiteSpace:"nowrap"}}>{x}</th>)}</tr></thead><tbody>{loading?<tr><td colSpan={6} style={{padding:24,textAlign:"center"}}>Chargement…</td></tr>:items.length===0?<tr><td colSpan={6} style={{padding:28,textAlign:"center",color:"#8291a3"}}>Aucun membre du personnel enregistré.</td></tr>:items.map(item=><tr key={item.id}><td style={td}><strong>{item.lastName.toUpperCase()} {item.firstName}</strong><div style={{fontSize:12,color:"#718096"}}>{item.email}</div></td><td style={td}>{item.jobTitle}</td><td style={td}>{moneyless(item.role||item.user?.role||"")}</td><td style={td}>{item.phone}</td><td style={td}><span style={{background:item.status==="ACTIVE"?"#e8f7ef":"#fff1f0",color:item.status==="ACTIVE"?"#167447":"#b42318",padding:"5px 9px",borderRadius:99,fontSize:11,fontWeight:800}}>{item.status==="ACTIVE"?"Actif":"Inactif"}</span></td><td style={td}><button onClick={()=>toggleStatus(item)} style={{border:"1px solid #d8e2ec",background:"white",borderRadius:8,padding:"7px 10px",color:"#234866",fontWeight:700}}>{item.status==="ACTIVE"?"Désactiver":"Réactiver"}</button></td></tr>)}</tbody></table></div>
+  </section>
+ </main>;
 }
+const td={padding:"13px 12px",borderTop:"1px solid #edf1f6",fontSize:13,color:"#344b63",verticalAlign:"middle" as const};

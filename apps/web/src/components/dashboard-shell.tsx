@@ -14,7 +14,7 @@ const groups = [
     { label: "Parents & responsables", href: "/dashboard/guardians", icon: "♡" },
     { label: "Mensualités & paiements", href: "/dashboard/finance", icon: "₣" }
   ]},
-  { title: "ÉQUIPE", items: [{ label: "Enseignants & personnel", href: "/dashboard/teachers", icon: "♙" }] }
+  { title: "ÉQUIPE", items: [{ label: "Personnel & accès", href: "/dashboard/teachers", icon: "♙" }] }
 ];
 
 export default function DashboardShell({ children }: { children: React.ReactNode }) {

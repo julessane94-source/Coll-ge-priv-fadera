@@ -4,8 +4,8 @@ import {
   Injectable,
   NotFoundException
 } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
-import { randomUUID } from "crypto";
+import { Prisma, UserRole } from "@prisma/client";
+import { randomBytes, randomUUID } from "crypto";
 import * as argon2 from "argon2";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateStudentDto } from "./dto/create-student.dto";
@@ -352,6 +352,82 @@ export class SchoolService {
     });
   }
 
+
+  listStaff(q?: string) {
+    const search = q?.trim();
+    return this.prisma.staffProfile.findMany({
+      where: {
+        status: { not: "ARCHIVED" },
+        ...(search ? { OR: [
+          { firstName: { contains: search, mode: "insensitive" } },
+          { lastName: { contains: search, mode: "insensitive" } },
+          { phone: { contains: search } },
+          { email: { contains: search, mode: "insensitive" } },
+          { employeeNumber: { contains: search, mode: "insensitive" } },
+          { jobTitle: { contains: search, mode: "insensitive" } }
+        ] } : {})
+      },
+      select: { id: true, userId: true, employeeNumber: true, firstName: true, lastName: true, email: true, phone: true, jobTitle: true, hiredAt: true, status: true, createdAt: true, user: { select: { role: true, mustChangePassword: true } } },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      take: 500
+    });
+  }
+
+  async createStaff(dto: { firstName: string; lastName: string; email: string; phone: string; jobTitle: string; role: string; employeeNumber?: string; hiredAt?: string }) {
+    const email = dto.email.trim().toLowerCase();
+    const temporaryPassword = randomBytes(15).toString("base64url");
+    const passwordHash = await argon2.hash(temporaryPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+    try {
+      const staff = await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({ data: {
+          email, passwordHash, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(),
+          role: dto.role as UserRole, status: "ACTIVE", mustChangePassword: true
+        } });
+        const profile = await tx.staffProfile.create({ data: {
+          userId: user.id, email, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(),
+          phone: dto.phone.trim(), jobTitle: dto.jobTitle.trim(),
+          employeeNumber: dto.employeeNumber?.trim() || undefined,
+          hiredAt: dto.hiredAt ? new Date(dto.hiredAt) : undefined
+        } });
+        return { ...profile, role: user.role, accountCreated: true, mustChangePassword: true };
+      });
+      return { ...staff, temporaryPassword };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException("Cet e-mail ou ce matricule est déjà utilisé.");
+      }
+      throw error;
+    }
+  }
+
+  async updateStaff(id: string, dto: { firstName?: string; lastName?: string; phone?: string; jobTitle?: string; role?: string; status?: "ACTIVE" | "INACTIVE"; employeeNumber?: string }) {
+    const existing = await this.prisma.staffProfile.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException("Dossier du personnel introuvable.");
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const data = {
+          ...(dto.firstName !== undefined ? { firstName: dto.firstName.trim() } : {}),
+          ...(dto.lastName !== undefined ? { lastName: dto.lastName.trim() } : {}),
+          ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
+          ...(dto.jobTitle !== undefined ? { jobTitle: dto.jobTitle.trim() } : {}),
+          ...(dto.employeeNumber !== undefined ? { employeeNumber: dto.employeeNumber.trim() || null } : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {})
+        };
+        const profile = await tx.staffProfile.update({ where: { id }, data, select: { id: true, userId: true, employeeNumber: true, firstName: true, lastName: true, email: true, phone: true, jobTitle: true, hiredAt: true, status: true } });
+        const userData = {
+          ...(dto.firstName !== undefined ? { firstName: dto.firstName.trim() } : {}),
+          ...(dto.lastName !== undefined ? { lastName: dto.lastName.trim() } : {}),
+          ...(dto.role !== undefined ? { role: dto.role as UserRole } : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {})
+        };
+        const user = await tx.user.update({ where: { id: existing.userId }, data: userData, select: { role: true, status: true } });
+        return { ...profile, role: user.role, accountCreated: true };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("Ce matricule est déjà utilisé.");
+      throw error;
+    }
+  }
 
   listTeachers(q?: string) {
     const search = q?.trim();
