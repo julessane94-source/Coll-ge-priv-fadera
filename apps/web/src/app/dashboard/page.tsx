@@ -1,127 +1,29 @@
 "use client";
-
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
-
-type User = { firstName: string; lastName: string; email: string; role: string };
-
-const modules = [
-  ["Élèves & inscriptions", "Dossiers, responsables et historique annuel"],
-  ["Vie scolaire", "Présences, retards et suivi disciplinaire"],
-  ["Pédagogie", "Évaluations, notes et bulletins"],
-  ["Finances", "Frais, encaissements et reçus"],
-  ["Personnel", "Enseignants, matières et affectations"],
-  ["Communication", "Annonces et notifications aux familles"]
-];
-
-export default function DashboardPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [sessionError, setSessionError] = useState("");
-
-  useEffect(() => {
-    fetch(`${API_URL}/auth/me`, { credentials: "include" })
-      .then(async response => {
-        if (response.status === 401) {
-          router.replace("/login");
-          return null;
-        }
-        if (!response.ok) throw new Error("Le service est temporairement indisponible.");
-        return response.json();
-      })
-      .then(data => { if (data?.user) setUser(data.user); })
-      .catch(() => setSessionError("Impossible de vérifier votre session pour le moment. Réessayez sans vous déconnecter."))
-      .finally(() => setLoading(false));
-  }, [router]);
-
-  async function logout() {
-    await fetch(`${API_URL}/auth/logout`, { method: "POST", credentials: "include" });
-    router.replace("/login");
-  }
-
-  if (loading) {
-    return <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#667085" }}>Vérification de votre session...</main>;
-  }
-
-  if (!user) {
-    return (
-      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f4f7fb" }}>
-        <section style={{ maxWidth: 440, width: "100%", background: "white", border: "1px solid #e4eaf1", borderRadius: 14, padding: 24, color: "#12345b" }}>
-          <h1 style={{ fontSize: 22, marginTop: 0 }}>Connexion momentanément indisponible</h1>
-          <p role="alert" style={{ color: "#667085", lineHeight: 1.6 }}>{sessionError || "Votre session n'a pas pu être vérifiée."}</p>
-          <button onClick={() => window.location.reload()} style={{ border: 0, background: "#12345b", color: "white", borderRadius: 8, padding: "11px 16px", cursor: "pointer", marginRight: 10 }}>Réessayer</button>
-          <a href="/login" style={{ color: "#1d5fa7", fontWeight: 600 }}>Retour à la connexion</a>
-        </section>
-      </main>
-    );
-  }
-
-  return (
-    <main style={{ minHeight: "100vh" }}>
-      <header style={{ background: "#12345b", color: "white", padding: "20px max(22px, calc((100vw - 1180px) / 2))" }}>
-        <div style={{ maxWidth: 1180, margin: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 2, opacity: .8 }}>COLLÈGE PRIVÉ</div>
-            <div style={{ fontSize: 22, fontWeight: 700 }}>FODÉ FADERA</div>
-            <div style={{ fontSize: 13, opacity: .8 }}>Sédhiou · Sénégal</div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ fontSize: 13, textAlign: "right" }}>{user.firstName} {user.lastName}<br /><span style={{ opacity: .75 }}>{user.role}</span></div>
-            <button onClick={logout} style={{ border: "1px solid #ffffff66", background: "transparent", color: "white", borderRadius: 8, padding: "9px 12px", cursor: "pointer" }}>Déconnexion</button>
-          </div>
-        </div>
-      </header>
-      <div style={{ maxWidth: 1180, margin: "34px auto", padding: "0 22px" }}>
-        <div style={{ color: "#1d5fa7", fontWeight: 700, fontSize: 13, textTransform: "uppercase", letterSpacing: 1 }}>Tableau de bord</div>
-        <h1 style={{ color: "#12345b", fontSize: 29, margin: "8px 0" }}>Bienvenue, {user.firstName}</h1>
-        <p style={{ color: "#667085", margin: "0 0 28px" }}>Votre session est authentifiée. Les indicateurs apparaîtront après la configuration des données scolaires.</p>
-        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14, marginBottom: 30 }}>
-          {["Élèves inscrits", "Enseignants", "Classes", "Présences du jour"].map(label => <article key={label} style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20 }}>
-            <div style={{ color: "#667085", fontSize: 13 }}>{label}</div>
-            <div style={{ color: "#12345b", fontSize: 29, fontWeight: 700, margin: "10px 0 4px" }}>—</div>
-            <div style={{ color: "#98a2b3", fontSize: 12 }}>En attente des données</div>
-          </article>)}
-        </section>
-        <h2 style={{ color: "#12345b", fontSize: 20 }}>Modules de l'établissement</h2>
-        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 14 }}>
-          {modules.map(([title, description], index) => {
-            const content = <>
-              <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700 }}>0{index + 1}</div>
-              <h3 style={{ margin: "8px 0", color: "#12345b", fontSize: 17 }}>{title}</h3>
-              <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>{description}</p>
-              {index === 0 && <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, marginTop: 14 }}>Ouvrir la gestion des élèves →</div>}
-            </>;
-            const style = { background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20, display: "block" as const };
-            return index === 0
-              ? <a key={title} href="/dashboard/students" style={style}>{content}</a>
-              : <article key={title} style={style}>{content}</article>;
-          })}
-        </section>
-        <section style={{ marginTop: 18, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(250px,1fr))", gap: 14 }}>
-          <a href="/dashboard/classes" style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20, display: "block" }}>
-            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700 }}>ORGANISATION</div>
-            <h3 style={{ margin: "8px 0", color: "#12345b", fontSize: 17 }}>Classes et années scolaires</h3>
-            <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>Créer les années académiques, définir l'année en cours et organiser les classes par niveau et série.</p>
-            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, marginTop: 14 }}>Ouvrir la gestion des classes →</div>
-          </a>
-          <a href="/dashboard/guardians" style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20, display: "block" }}>
-            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700 }}>FAMILLES</div>
-            <h3 style={{ margin: "8px 0", color: "#12345b", fontSize: 17 }}>Parents et responsables légaux</h3>
-            <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>Enregistrer les contacts des familles et les associer aux dossiers de leurs enfants.</p>
-            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, marginTop: 14 }}>Ouvrir les responsables →</div>
-          </a>
-
-          <a href="/dashboard/teachers" style={{ background: "white", border: "1px solid #e4eaf1", borderRadius: 12, padding: 20, display: "block" }}>
-            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700 }}>PERSONNEL</div>
-            <h3 style={{ margin: "8px 0", color: "#12345b", fontSize: 17 }}>Enseignants et personnel</h3>
-            <p style={{ color: "#667085", fontSize: 14, lineHeight: 1.5, margin: 0 }}>Créer et consulter les dossiers administratifs des enseignants, sans créer automatiquement de compte de connexion.</p>
-            <div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, marginTop: 14 }}>Ouvrir le personnel →</div>
-          </a>
-        </section>
-      </div>
-    </main>
-  );
+import {useEffect,useState} from "react";
+import {useRouter} from "next/navigation";
+const API=process.env.NEXT_PUBLIC_API_URL??"http://localhost:4000/api";
+type User={firstName:string;lastName:string;email:string;role:string};
+type Counts={students:number;teachers:number;classes:number;attendance:number};
+const links=[{href:"/dashboard/students",title:"Élèves & inscriptions",desc:"Dossiers, inscriptions et historique annuel",tag:"SCOLARITÉ",icon:"🎓"},{href:"/dashboard/classes",title:"Classes & années",desc:"Organisation des classes et des années scolaires",tag:"ORGANISATION",icon:"🏫"},{href:"/dashboard/finance",title:"Finances & paiements",desc:"Frais, encaissements et reçus par classe",tag:"FINANCES",icon:"💳"},{href:"/dashboard/teachers",title:"Enseignants & personnel",desc:"Dossiers administratifs et équipe pédagogique",tag:"RESSOURCES HUMAINES",icon:"👩🏽‍🏫"},{href:"/dashboard/guardians",title:"Parents & responsables",desc:"Coordonnées et liens avec les élèves",tag:"FAMILLES",icon:"👨‍👩‍👧"},{href:"/dashboard/progression",title:"Passage & redoublement",desc:"Préparer les transitions vers la prochaine année",tag:"PÉDAGOGIE",icon:"📚"}];
+export default function DashboardPage(){
+ const router=useRouter();const [user,setUser]=useState<User|null>(null);const [counts,setCounts]=useState<Counts>({students:0,teachers:0,classes:0,attendance:0});const [loading,setLoading]=useState(true);const [error,setError]=useState("");
+ useEffect(()=>{let active=true;(async()=>{try{const me=await fetch(API+"/auth/me",{credentials:"include"});if(me.status===401){router.replace("/login");return;}if(!me.ok)throw new Error("Session indisponible.");const md=await me.json();if(!active)return;setUser(md.user);
+ const today=new Date().toISOString().slice(0,10);const results=await Promise.allSettled([fetch(API+"/students",{credentials:"include"}),fetch(API+"/teachers",{credentials:"include"}),fetch(API+"/classes",{credentials:"include"}),fetch(API+"/attendance?date="+today,{credentials:"include"})]);
+ if(!active)return;const values=results.map(x=>x.status==="fulfilled"&&x.value.ok?x.value.json():Promise.resolve([]));const [students,teachers,classes,attendance]=await Promise.all(values);if(!active)return;setCounts({students:Array.isArray(students)?students.length:0,teachers:Array.isArray(teachers)?teachers.length:0,classes:Array.isArray(classes)?classes.length:0,attendance:Array.isArray(attendance)?attendance.length:0});
+ }catch(e){if(active)setError(e instanceof Error?e.message:"Impossible de charger le tableau de bord.");}finally{if(active)setLoading(false);}})();return()=>{active=false};},[router]);
+ const stats=[["Élèves inscrits",counts.students,"🎓"],["Enseignants",counts.teachers,"👩🏽‍🏫"],["Classes",counts.classes,"🏫"],["Présences enregistrées aujourd’hui",counts.attendance,"🗓️"]];
+ return <main style={{color:"#16324f"}}>
+  <section style={{background:"linear-gradient(120deg,#102f50 0%,#174b76 65%,#287c91 100%)",borderRadius:22,padding:"clamp(22px,4vw,38px)",color:"white",position:"relative",overflow:"hidden",boxShadow:"0 16px 36px #173b5b22"}}>
+   <div style={{fontSize:11,letterSpacing:2,fontWeight:800,color:"#b9d8ef"}}>COLLÈGE PRIVÉ · SÉDHIOU</div><div style={{display:"flex",justifyContent:"space-between",alignItems:"end",gap:18,flexWrap:"wrap"}}><div><h1 style={{fontSize:"clamp(27px,4vw,40px)",lineHeight:1.1,margin:"12px 0 8px",color:"white"}}>Bonjour{user?" "+user.firstName:""}, bienvenue.</h1><p style={{margin:0,color:"#d8e8f5",fontSize:15}}>Votre espace de pilotage de l’établissement.</p></div><div style={{background:"#ffffff18",border:"1px solid #ffffff35",padding:"10px 14px",borderRadius:12,fontSize:13}}>{user?.role||"Espace sécurisé"}</div></div>
+  </section>
+  {error&&<p role="alert" style={{background:"#fff1f0",color:"#b42318",padding:12,borderRadius:10}}>{error}</p>}
+  <div style={{display:"flex",justifyContent:"space-between",alignItems:"end",gap:12,margin:"28px 0 14px",flexWrap:"wrap"}}><div><h2 style={{fontSize:21,margin:0,color:"#16324f"}}>Vue d’ensemble</h2><p style={{margin:"5px 0 0",color:"#7b8b9d",fontSize:13}}>Indicateurs actualisés depuis les données scolaires.</p></div><button onClick={()=>window.location.reload()} style={{border:"1px solid #d8e2ec",background:"white",color:"#234866",borderRadius:10,padding:"9px 13px",fontWeight:700}}>↻ Actualiser</button></div>
+  <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,205px),1fr))",gap:14}}>
+   {stats.map(([label,value,icon])=><article key={label} style={{background:"white",border:"1px solid #e5ebf2",borderRadius:17,padding:20,boxShadow:"0 8px 24px #183b5b08"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><span style={{fontSize:13,color:"#718096",fontWeight:600}}>{label}</span><span style={{fontSize:22}}>{icon}</span></div><div style={{fontSize:31,fontWeight:800,color:"#153a5d",marginTop:12}}>{loading?"…":value}</div><div style={{fontSize:11,color:"#9aa8b7",marginTop:4}}>Données du système</div></article>)}
+  </section>
+  <div style={{margin:"30px 0 14px"}}><h2 style={{fontSize:21,margin:0,color:"#16324f"}}>Accès rapides</h2><p style={{margin:"5px 0 0",color:"#7b8b9d",fontSize:13}}>Retrouvez les principaux outils de gestion.</p></div>
+  <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,270px),1fr))",gap:15}}>
+   {links.map(item=><a key={item.href} href={item.href} style={{textDecoration:"none",background:"white",border:"1px solid #e5ebf2",borderRadius:17,padding:20,display:"block",boxShadow:"0 8px 24px #183b5b07",transition:"transform .15s,box-shadow .15s"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><span style={{fontSize:11,fontWeight:800,letterSpacing:1,color:"#3979a8"}}>{item.tag}</span><span style={{fontSize:25}}>{item.icon}</span></div><h3 style={{fontSize:17,color:"#163a5c",margin:"12px 0 7px"}}>{item.title}</h3><p style={{fontSize:13,lineHeight:1.6,color:"#718096",margin:0}}>{item.desc}</p><div style={{fontSize:12,color:"#2673a7",fontWeight:800,marginTop:16}}>Ouvrir le module →</div></a>)}
+  </section>
+ </main>;
 }
