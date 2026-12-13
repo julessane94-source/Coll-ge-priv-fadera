@@ -55,8 +55,20 @@ export class SchoolController {
 
   @Get("classes")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT", "SURVEILLANT_GENERAL", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT")
-  listClasses(@Query("academicYearId") academicYearId?: string) {
-    return this.school.listClasses(academicYearId);
+  listClasses(@Query("academicYearId") academicYearId: string | undefined, @CurrentUser() user: AuthenticatedUser) {
+    return this.school.listClasses(academicYearId, user.role === "ENSEIGNANT" ? user.id : undefined);
+  }
+
+  @Get("teacher/assignments")
+  @Roles("ENSEIGNANT")
+  listMyTeacherAssignments(@CurrentUser() user: AuthenticatedUser) {
+    return this.school.listTeacherAssignments(user.id);
+  }
+
+  @Post("teacher/assignments")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE")
+  assignTeacher(@Body() body: { teacherProfileId: string; classId: string; academicYearId: string; subject: string }) {
+    return this.school.assignTeacher(body);
   }
 
   @Post("classes")
@@ -122,26 +134,26 @@ export class SchoolController {
 
   @Get("grades")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT", "SECRETARIAT")
-  listGrades(@Query("studentId") studentId?: string, @Query("classId") classId?: string, @Query("academicYearId") academicYearId?: string) {
-    return this.school.listGrades(studentId, classId, academicYearId);
+  listGrades(@Query("studentId") studentId: string | undefined, @Query("classId") classId: string | undefined, @Query("academicYearId") academicYearId: string | undefined, @CurrentUser() user: AuthenticatedUser) {
+    return this.school.listGrades(studentId, classId, academicYearId, user.role === "ENSEIGNANT" ? user.id : undefined);
   }
 
   @Post("grades")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT")
-  recordGrade(@Body() dto: { studentId: string; classId: string; academicYearId: string; subject: string; assessment: string; score: number; maxScore?: number; coefficient?: number; term: string; comment?: string }) {
-    return this.school.recordGrade(dto);
+  recordGrade(@Body() dto: { studentId: string; classId: string; academicYearId: string; subject: string; assessment: string; score: number; maxScore?: number; coefficient?: number; term: string; comment?: string }, @CurrentUser() user: AuthenticatedUser) {
+    return this.school.recordGrade(dto, user.role === "ENSEIGNANT" ? user.id : undefined);
   }
 
   @Get("attendance")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT")
-  listAttendance(@Query("classId") classId?: string, @Query("date") date?: string, @Query("studentId") studentId?: string) {
-    return this.school.listAttendance(classId, date, studentId);
+  listAttendance(@Query("classId") classId: string | undefined, @Query("date") date: string | undefined, @Query("studentId") studentId: string | undefined, @CurrentUser() user: AuthenticatedUser) {
+    return this.school.listAttendance(classId, date, studentId, user.role === "ENSEIGNANT" ? user.id : undefined);
   }
 
   @Post("attendance")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT")
-  recordAttendance(@Body() dto: { studentId: string; classId: string; academicYearId: string; date: string; status: string; reason?: string }) {
-    return this.school.recordAttendance(dto);
+  recordAttendance(@Body() dto: { studentId: string; classId: string; academicYearId: string; date: string; status: string; reason?: string }, @CurrentUser() user: AuthenticatedUser) {
+    return this.school.recordAttendance(dto, user.role === "ENSEIGNANT" ? user.id : undefined);
   }
 
   @Get("staff")
