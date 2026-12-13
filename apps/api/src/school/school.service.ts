@@ -15,6 +15,8 @@ import { CreateAcademicYearDto } from "./dto/create-academic-year.dto";
 import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
 import { CreateGuardianDto } from "./dto/create-guardian.dto";
 import { CreateTeacherDto } from "./dto/create-teacher.dto";
+import { CreateSchoolFeeDto } from "./dto/create-school-fee.dto";
+import { CreatePaymentDto } from "./dto/create-payment.dto";
 
 @Injectable()
 export class SchoolService {
@@ -252,13 +254,38 @@ export class SchoolService {
     }
   }
 
+  async listFinance(classId?: string) {
+    const fees = await this.prisma.schoolFee.findMany({ where: classId ? { classId } : undefined, include: { academicYear: { select: { name: true } }, schoolClass: { select: { name: true, level: true } }, payments: { select: { amount: true } } }, orderBy: [{ dueDate: "asc" }, { label: "asc" }] });
+    const students = await this.prisma.student.findMany({ where: { status: "ACTIVE", ...(classId ? { enrollments: { some: { classId, status: "ACTIVE" } } } : {}) }, select: { id: true, matricule: true, firstName: true, lastName: true, payments: { include: { fee: { select: { id: true, label: true, amount: true, academicYear: { select: { name: true } } } } }, orderBy: { paidAt: "desc" } } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], take: 500 });
+    return { fees: fees.map(f => ({ ...f, paidAmount: f.payments.reduce((sum,p) => sum + Number(p.amount),0), remaining: Math.max(0, Number(f.amount)-f.payments.reduce((sum,p)=>sum+Number(p.amount),0)) })), students };
+  }
+
+  async createSchoolFee(dto: CreateSchoolFeeDto) {
+    const [year, schoolClass] = await Promise.all([this.prisma.academicYear.findUnique({where:{id:dto.academicYearId}}),this.prisma.schoolClass.findUnique({where:{id:dto.classId}})]);
+    if (!year || !schoolClass) throw new NotFoundException("Année ou classe introuvable.");
+    if (year.isClosed || schoolClass.academicYearId !== year.id) throw new BadRequestException("Choisissez une classe d'une année scolaire ouverte.");
+    return this.prisma.schoolFee.create({data:{label:dto.label.trim(),amount:dto.amount,dueDate:new Date(dto.dueDate),academicYearId:year.id,classId:schoolClass.id}});
+  }
+
+  async recordPayment(dto: CreatePaymentDto) {
+    const [student,fee] = await Promise.all([this.prisma.student.findUnique({where:{id:dto.studentId}}),this.prisma.schoolFee.findUnique({where:{id:dto.feeId},include:{schoolClass:true}})]);
+    if (!student || !fee) throw new NotFoundException("Élève ou échéance introuvable.");
+    const enrollment = await this.prisma.enrollment.findFirst({where:{studentId:student.id,classId:fee.classId,academicYearId:fee.academicYearId,status:"ACTIVE"}});
+    if (!enrollment) throw new BadRequestException("Cet élève n'est pas inscrit dans la classe concernée par cette échéance.");
+    const alreadyPaid = await this.prisma.studentPayment.aggregate({where:{studentId:student.id,feeId:fee.id},_sum:{amount:true}});
+    const remaining = Number(fee.amount)-Number(alreadyPaid._sum.amount ?? 0);
+    if (dto.amount > remaining + 0.001) throw new BadRequestException("Le montant dépasse le solde restant.");
+    const receiptNumber = "FDF-REC-" + new Date().getFullYear() + "-" + randomUUID().replace(/-/g,"").slice(0,8).toUpperCase();
+    return this.prisma.studentPayment.create({data:{studentId:student.id,feeId:fee.id,amount:dto.amount,method:dto.method.trim(),receiptNumber},include:{student:{select:{matricule:true,firstName:true,lastName:true}},fee:{select:{label:true,amount:true}}}});
+  }
+
   async getParentPortal(userId: string) {
     const guardian = await this.prisma.guardian.findUnique({
       where: { userId },
-      include: { students: { include: { student: { include: { enrollments: { where: { status: "ACTIVE" }, include: { academicYear: true, schoolClass: true } } } } } } }
+      include: { students: { include: { student: { include: { enrollments: { where: { status: "ACTIVE" }, include: { academicYear: true, schoolClass: true } }, payments: { include: { fee: { include: { academicYear: true } } }, orderBy: { paidAt: "desc" } } } } } } }
     });
     if (!guardian) throw new NotFoundException("Profil parent introuvable.");
-    return { parent: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, children: guardian.students.map(link => ({ relation: link.relation, student: { id: link.student.id, matricule: link.student.matricule, firstName: link.student.firstName, lastName: link.student.lastName, enrollments: link.student.enrollments } })) };
+    return { parent: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, children: guardian.students.map(link => ({ relation: link.relation, student: { id: link.student.id, matricule: link.student.matricule, firstName: link.student.firstName, lastName: link.student.lastName, enrollments: link.student.enrollments, payments: link.student.payments } })) };
   }
 
   listGuardians(q?: string) {
