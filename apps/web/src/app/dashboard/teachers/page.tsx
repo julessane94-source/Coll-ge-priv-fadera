@@ -13,7 +13,7 @@ export default function TeachersPage() {
   const [items, setItems] = useState<Teacher[]>([]);
   const [query, setQuery] = useState("");
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", employeeNumber: "", specialty: "", hiredAt: "" });
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -43,7 +43,7 @@ export default function TeachersPage() {
       if (!response.ok) throw new Error(Array.isArray(data.message) ? data.message.join(" ") : data.message || "L'enregistrement a échoué.");
       setSuccess("Dossier enseignant enregistré. Aucun compte de connexion n'a été créé.");
       setForm({ firstName: "", lastName: "", email: "", phone: "", employeeNumber: "", specialty: "", hiredAt: "" });
-      setShowForm(false); await load();
+      setShowForm(true); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Une erreur est survenue."); }
     finally { setSaving(false); }
   }
@@ -57,14 +57,14 @@ export default function TeachersPage() {
     </header>
     <div style={{ maxWidth: 1180, margin: "30px auto", padding: "0 22px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
-        <div><div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>RESSOURCES HUMAINES</div><h1 style={{ color: "#12345b", margin: "6px 0" }}>Enseignants et personnel</h1><p style={{ color: "#667085", margin: 0, fontSize: 14 }}>Dossiers administratifs et coordonnées du personnel enseignant.</p></div>
-        <button onClick={() => setShowForm(!showForm)} style={{ border: 0, borderRadius: 8, padding: "11px 16px", background: "#12345b", color: "white", fontWeight: 700, cursor: "pointer" }}>+ Nouvel enseignant</button>
+        <div><div style={{ color: "#1d5fa7", fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>RESSOURCES HUMAINES</div><h1 style={{ color: "#12345b", margin: "6px 0" }}>Enseignants et personnel</h1><p style={{ color: "#667085", margin: 0, fontSize: 14 }}>Créez et gérez les dossiers administratifs des enseignants.</p></div>
+        <span style={{ borderRadius: 999, padding: "9px 13px", background: "#eaf3fc", color: "#225c8e", fontSize: 13, fontWeight: 700 }}>Formulaire de création ouvert</span>
       </div>
-      <p style={{ color: "#667085", fontSize: 12, marginTop: 12 }}>La création d'un dossier ne crée pas de compte utilisateur. Les accès seront attribués ultérieurement par une procédure sécurisée.</p>
+      <p style={{ color: "#667085", fontSize: 12, marginTop: 12 }}>Ce formulaire crée un dossier administratif enseignant. Il ne crée pas automatiquement un compte de connexion.</p>
       {error && <div role="alert" style={{ marginTop: 16, background: "#fef3f2", color: "#b42318", border: "1px solid #fecdca", padding: 12, borderRadius: 8 }}>{error}</div>}
       {success && <div role="status" style={{ marginTop: 16, background: "#ecfdf3", color: "#027a48", border: "1px solid #abefc6", padding: 12, borderRadius: 8 }}>{success}</div>}
       {showForm && <form onSubmit={create} style={{ marginTop: 20, padding: 20, background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
-        <h2 style={{ color: "#12345b", fontSize: 18, margin: "0 0 15px" }}>Nouveau dossier enseignant</h2>
+        <h2 style={{ color: "#12345b", fontSize: 18, margin: "0 0 15px" }}>Créer un dossier enseignant</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 13 }}>
           <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Prénom *<input required value={form.firstName} onChange={e => setForm(v => ({ ...v, firstName: e.target.value }))} style={field} /></label>
           <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Nom *<input required value={form.lastName} onChange={e => setForm(v => ({ ...v, lastName: e.target.value }))} style={field} /></label>
