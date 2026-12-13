@@ -91,8 +91,15 @@ export class SchoolService {
         const passwordHash = await argon2.hash("passerfadera", { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
         const user = await tx.user.create({ data: { email: `parent.${phoneDigits}@parents.fodefadera.local`, passwordHash, firstName: dto.guardianFirstName.trim(), lastName: dto.guardianLastName.trim(), role: "PARENT", status: "ACTIVE", mustChangePassword: true } });
         guardian = await tx.guardian.create({ data: { firstName: dto.guardianFirstName.trim(), lastName: dto.guardianLastName.trim(), phone: guardianPhone, userId: user.id } });
-      } else if (guardian.firstName.toLowerCase() !== dto.guardianFirstName.trim().toLowerCase() || guardian.lastName.toLowerCase() !== dto.guardianLastName.trim().toLowerCase()) {
-        throw new ConflictException("Ce numéro est déjà associé à un responsable portant un autre nom.");
+      } else {
+        if (guardian.firstName.toLowerCase() !== dto.guardianFirstName.trim().toLowerCase() || guardian.lastName.toLowerCase() !== dto.guardianLastName.trim().toLowerCase()) {
+          throw new ConflictException("Ce numéro est déjà associé à un responsable portant un autre nom.");
+        }
+        if (!guardian.userId) {
+          const passwordHash = await argon2.hash("passerfadera", { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+          const user = await tx.user.create({ data: { email: `parent.${phoneDigits}@parents.fodefadera.local`, passwordHash, firstName: guardian.firstName, lastName: guardian.lastName, role: "PARENT", status: "ACTIVE", mustChangePassword: true } });
+          guardian = await tx.guardian.update({ where: { id: guardian.id }, data: { userId: user.id } });
+        }
       }
       await tx.studentGuardian.create({ data: { studentId: student.id, guardianId: guardian.id, relation: dto.guardianRelation.trim(), isPrimary: true } });
       return { ...student, enrollments: [{ schoolClass, academicYear: schoolClass.academicYear, status: "ACTIVE" }], guardian: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, parentAccountCreated: !guardian.userId };
