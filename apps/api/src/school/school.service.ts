@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException
 } from "@nestjs/common";
@@ -129,15 +130,68 @@ export class SchoolService {
     });
   }
 
-  listClasses(academicYearId?: string) {
+  listClasses(academicYearId?: string, teacherUserId?: string) {
     return this.prisma.schoolClass.findMany({
-      where: academicYearId ? { academicYearId } : undefined,
+      where: {
+        ...(academicYearId ? { academicYearId } : {}),
+        ...(teacherUserId ? { assignments: { some: { status: "ACTIVE", teacherProfile: { userId: teacherUserId, status: "ACTIVE" } } } } : {})
+      },
       include: {
         academicYear: { select: { id: true, name: true, isCurrent: true, isClosed: true } },
         _count: { select: { enrollments: { where: { status: "ACTIVE" } } } }
       },
       orderBy: [{ level: "asc" }, { name: "asc" }]
     });
+  }
+
+  async listTeacherAssignments(userId: string) {
+    return this.prisma.teacherAssignment.findMany({
+      where: { status: "ACTIVE", teacherProfile: { userId, status: "ACTIVE" } },
+      include: {
+        schoolClass: { select: { id: true, name: true, level: true, series: true } },
+        academicYear: { select: { id: true, name: true, isCurrent: true, isClosed: true } }
+      },
+      orderBy: [{ academicYear: { startsAt: "desc" } }, { schoolClass: { name: "asc" } }, { subject: "asc" }]
+    });
+  }
+
+  async assignTeacher(input: { teacherProfileId: string; classId: string; academicYearId: string; subject: string }) {
+    const subject = input.subject?.trim();
+    if (!subject) throw new BadRequestException("La matière est obligatoire.");
+    const [teacher, schoolClass, year] = await Promise.all([
+      this.prisma.teacherProfile.findUnique({ where: { id: input.teacherProfileId } }),
+      this.prisma.schoolClass.findUnique({ where: { id: input.classId } }),
+      this.prisma.academicYear.findUnique({ where: { id: input.academicYearId } })
+    ]);
+    if (!teacher || teacher.status !== "ACTIVE") throw new NotFoundException("Enseignant actif introuvable.");
+    if (!schoolClass || !year) throw new NotFoundException("Classe ou année scolaire introuvable.");
+    if (schoolClass.academicYearId !== year.id) throw new BadRequestException("La classe ne correspond pas à l'année scolaire sélectionnée.");
+    if (year.isClosed) throw new BadRequestException("Impossible d'affecter un enseignant à une année clôturée.");
+    try {
+      return await this.prisma.teacherAssignment.create({
+        data: { teacherProfileId: teacher.id, classId: schoolClass.id, academicYearId: year.id, subject },
+        include: {
+          teacherProfile: { select: { id: true, firstName: true, lastName: true } },
+          schoolClass: { select: { id: true, name: true, level: true } },
+          academicYear: { select: { id: true, name: true } }
+        }
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new ConflictException("Cette affectation existe déjà.");
+      throw error;
+    }
+  }
+
+  private async assertTeacherAssignment(userId: string, classId: string, academicYearId: string, subject?: string) {
+    const assignment = await this.prisma.teacherAssignment.findFirst({
+      where: {
+        status: "ACTIVE", classId, academicYearId,
+        ...(subject ? { subject: { equals: subject.trim(), mode: "insensitive" } } : {}),
+        teacherProfile: { userId, status: "ACTIVE" }
+      },
+      select: { id: true }
+    });
+    if (!assignment) throw new ForbiddenException("Cette classe ou cette matière ne fait pas partie de vos affectations.");
   }
 
   async createClass(dto: CreateClassDto) {
@@ -482,7 +536,8 @@ export class SchoolService {
   }
 
 
-  async recordGrade(dto: { studentId: string; classId: string; academicYearId: string; subject: string; assessment: string; score: number; maxScore?: number; coefficient?: number; term: string; comment?: string }) {
+  async recordGrade(dto: { studentId: string; classId: string; academicYearId: string; subject: string; assessment: string; score: number; maxScore?: number; coefficient?: number; term: string; comment?: string }, teacherUserId?: string) {
+    if (teacherUserId) await this.assertTeacherAssignment(teacherUserId, dto.classId, dto.academicYearId, dto.subject);
     const [student, schoolClass, year, enrollment] = await Promise.all([
       this.prisma.student.findUnique({ where: { id: dto.studentId } }),
       this.prisma.schoolClass.findUnique({ where: { id: dto.classId } }),
@@ -496,15 +551,17 @@ export class SchoolService {
     return this.prisma.studentGrade.create({ data: { studentId: student.id, classId: schoolClass.id, academicYearId: year.id, subject: dto.subject.trim(), assessment: dto.assessment.trim(), score: dto.score, maxScore: max, coefficient: dto.coefficient ?? 1, term: dto.term.trim(), comment: dto.comment?.trim() } });
   }
 
-  async listGrades(studentId?: string, classId?: string, academicYearId?: string) {
+  async listGrades(studentId?: string, classId?: string, academicYearId?: string, teacherUserId?: string) {
+    const assignments = teacherUserId ? await this.prisma.teacherAssignment.findMany({ where: { status: "ACTIVE", teacherProfile: { userId: teacherUserId, status: "ACTIVE" }, ...(classId ? { classId } : {}), ...(academicYearId ? { academicYearId } : {}) }, select: { classId: true, academicYearId: true, subject: true } }) : null;
     return this.prisma.studentGrade.findMany({
-      where: { ...(studentId ? { studentId } : {}), ...(classId ? { classId } : {}), ...(academicYearId ? { academicYearId } : {}) },
+      where: { ...(studentId ? { studentId } : {}), ...(classId ? { classId } : {}), ...(academicYearId ? { academicYearId } : {}), ...(teacherUserId ? { OR: (assignments || []).map(a => ({ classId: a.classId, academicYearId: a.academicYearId, subject: { equals: a.subject, mode: "insensitive" as const } })) } : {}) },
       include: { student: { select: { matricule: true, firstName: true, lastName: true } }, schoolClass: { select: { name: true } }, academicYear: { select: { name: true } } },
       orderBy: [{ term: "asc" }, { subject: "asc" }, { recordedAt: "desc" }]
     });
   }
 
-  async recordAttendance(dto: { studentId: string; classId: string; academicYearId: string; date: string; status: string; reason?: string }) {
+  async recordAttendance(dto: { studentId: string; classId: string; academicYearId: string; date: string; status: string; reason?: string }, teacherUserId?: string) {
+    if (teacherUserId) await this.assertTeacherAssignment(teacherUserId, dto.classId, dto.academicYearId);
     if (!["PRESENT", "ABSENT", "LATE", "EXCUSED"].includes(dto.status)) throw new BadRequestException("Statut de présence invalide.");
     const [student, schoolClass, year, enrollment] = await Promise.all([
       this.prisma.student.findUnique({ where: { id: dto.studentId } }),
@@ -523,9 +580,10 @@ export class SchoolService {
     });
   }
 
-  async listAttendance(classId?: string, date?: string, studentId?: string) {
+  async listAttendance(classId?: string, date?: string, studentId?: string, teacherUserId?: string) {
+    const assignments = teacherUserId ? await this.prisma.teacherAssignment.findMany({ where: { status: "ACTIVE", teacherProfile: { userId: teacherUserId, status: "ACTIVE" }, ...(classId ? { classId } : {}) }, select: { classId: true, academicYearId: true } }) : null;
     return this.prisma.attendanceRecord.findMany({
-      where: { ...(classId ? { classId } : {}), ...(studentId ? { studentId } : {}), ...(date ? { date: new Date(date) } : {}) },
+      where: { ...(classId ? { classId } : {}), ...(studentId ? { studentId } : {}), ...(date ? { date: new Date(date) } : {}), ...(teacherUserId ? { OR: (assignments || []).map(a => ({ classId: a.classId, academicYearId: a.academicYearId })) } : {}) },
       include: { student: { select: { matricule: true, firstName: true, lastName: true } }, schoolClass: { select: { name: true } } },
       orderBy: [{ date: "desc" }, { student: { lastName: "asc" } }],
       take: 500
