@@ -29,6 +29,12 @@ export class SchoolController {
     return this.school.getParentPortal(user.id);
   }
 
+  @Get("school/overview")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE", "FINANCIER", "SURVEILLANT_GENERAL", "SECRETARIAT")
+  schoolOverview() {
+    return this.school.getSchoolOverview();
+  }
+
   @Get("students/available-accounts")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
   listUnlinkedStudentAccounts() {
