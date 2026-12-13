@@ -155,6 +155,35 @@ export class SchoolService {
     });
   }
 
+  async listAllTeacherAssignments() {
+    return this.prisma.teacherAssignment.findMany({
+      include: {
+        teacherProfile: { select: { id: true, firstName: true, lastName: true } },
+        schoolClass: { select: { id: true, name: true, level: true } },
+        academicYear: { select: { id: true, name: true, isCurrent: true, isClosed: true } }
+      },
+      orderBy: [{ academicYear: { startsAt: "desc" } }, { teacherProfile: { lastName: "asc" } }, { schoolClass: { name: "asc" } }, { subject: "asc" }]
+    });
+  }
+
+  async updateTeacherAssignment(id: string, input: { subject?: string; status?: "ACTIVE" | "INACTIVE" }) {
+    const current = await this.prisma.teacherAssignment.findUnique({ where: { id }, include: { academicYear: true } });
+    if (!current) throw new NotFoundException("Affectation introuvable.");
+    if (current.academicYear.isClosed) throw new BadRequestException("Une année clôturée ne peut plus être modifiée.");
+    const subject = input.subject?.trim();
+    if (input.subject !== undefined && !subject) throw new BadRequestException("La matière ne peut pas être vide.");
+    if (input.status !== undefined && !["ACTIVE", "INACTIVE"].includes(input.status)) throw new BadRequestException("Statut d'affectation invalide.");
+    return this.prisma.teacherAssignment.update({
+      where: { id },
+      data: { ...(subject ? { subject } : {}), ...(input.status ? { status: input.status } : {}) },
+      include: {
+        teacherProfile: { select: { id: true, firstName: true, lastName: true } },
+        schoolClass: { select: { id: true, name: true, level: true } },
+        academicYear: { select: { id: true, name: true } }
+      }
+    });
+  }
+
   async assignTeacher(input: { teacherProfileId: string; classId: string; academicYearId: string; subject: string }) {
     const subject = input.subject?.trim();
     if (!subject) throw new BadRequestException("La matière est obligatoire.");

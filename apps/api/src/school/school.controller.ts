@@ -65,6 +65,18 @@ export class SchoolController {
     return this.school.listTeacherAssignments(user.id);
   }
 
+  @Get("teacher/assignments/manage")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE")
+  listAllTeacherAssignments() {
+    return this.school.listAllTeacherAssignments();
+  }
+
+  @Patch("teacher/assignments/:id")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE")
+  updateTeacherAssignment(@Param("id") id: string, @Body() body: { subject?: string; status?: "ACTIVE" | "INACTIVE" }) {
+    return this.school.updateTeacherAssignment(id, body);
+  }
+
   @Post("teacher/assignments")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE")
   assignTeacher(@Body() body: { teacherProfileId: string; classId: string; academicYearId: string; subject: string }) {
