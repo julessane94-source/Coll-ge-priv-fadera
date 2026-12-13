@@ -18,7 +18,7 @@ export default function FinancePage(){
    if(!cr.ok||!fr.ok)throw new Error("Chargement des données financières impossible.");
    const [c,f]=await Promise.all([cr.json(),fr.json()]);setClasses(c);setStudents(f.students);setFees(f.fees);
    if(!fee.classId&&c.length){setFee(v=>({...v,classId:c[0].id,academicYearId:c[0].academicYearId}));}
-   if(!paymentClassId&&c.length)setPaymentClassId(c[0].id);
+   if(!paymentClassId&&c.length){setPaymentClassId(c[0].id);const scoped=await fetch(API+"/finance?classId="+encodeURIComponent(c[0].id),{credentials:"include"});if(scoped.ok){const scopedData=await scoped.json();setStudents(scopedData.students);}}
   }catch(e){setError(e instanceof Error?e.message:"Erreur de chargement.");}finally{setLoading(false);}
  }
  useEffect(()=>{load("");},[]);
@@ -29,7 +29,7 @@ export default function FinancePage(){
   try{const r=await fetch(API+"/finance"+(id?"?classId="+encodeURIComponent(id):""),{credentials:"include"});if(r.status===401){router.replace("/login");return;}if(!r.ok)throw new Error("Impossible de charger les dossiers de cette classe.");const d=await r.json();setStudents(d.students);setFees(d.fees);}
   catch(e){setError(e instanceof Error?e.message:"Erreur de chargement.");}finally{setLoading(false);}
  }
- async function send(e:FormEvent,endpoint:string,payload:unknown,msg:string){e.preventDefault();setBusy(true);setError("");setNotice("");try{const r=await fetch(API+endpoint,{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(Array.isArray(d.message)?d.message.join(" "):d.message||"Enregistrement impossible.");setNotice(msg);await load(classId);}catch(e){setError(e instanceof Error?e.message:"Erreur.");}finally{setBusy(false);}}
+ async function send(e:FormEvent,endpoint:string,payload:unknown,msg:string){e.preventDefault();setBusy(true);setError("");setNotice("");try{const r=await fetch(API+endpoint,{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(Array.isArray(d.message)?d.message.join(" "):d.message||"Enregistrement impossible.");setNotice(msg);await load(classId);if(paymentClassId){const scoped=await fetch(API+"/finance?classId="+encodeURIComponent(paymentClassId),{credentials:"include"});if(scoped.ok){const scopedData=await scoped.json();setStudents(scopedData.students);setFees(scopedData.fees);}}}catch(e){setError(e instanceof Error?e.message:"Erreur.");}finally{setBusy(false);}}
  const field={display:"block",width:"100%",height:46,marginTop:7,padding:"0 12px",border:"1px solid #d8e2ee",borderRadius:10,color:"#172b44",background:"#fff",fontSize:14} as const;
  const card={background:"#fff",padding:22,border:"1px solid #e5ebf2",borderRadius:18,boxShadow:"0 8px 24px #183b5b08"} as const;
  const payStudents=studentsForPayment.filter(s=>!paymentClassId||true);
