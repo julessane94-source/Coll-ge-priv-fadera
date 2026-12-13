@@ -52,3 +52,28 @@ h1,h2,h3 { font-family: 'Manrope', 'DM Sans', sans-serif; letter-spacing: -.035e
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Shared polish for existing management screens */
+main { color: var(--ink); }
+main > header:not(.keep-brand-gradient) {
+  border-radius: 22px !important;
+  box-shadow: var(--shadow-soft);
+}
+main > header[style*="background: rgb(18, 52, 91)"],
+main > header[style*="background: #12345b"],
+main > header[style*="background: rgb(24, 43, 69)"] {
+  background: linear-gradient(120deg, var(--brand-900), var(--brand-700) 72%, var(--brand-500)) !important;
+}
+main h1 { letter-spacing: -.045em; }
+main button { transition: transform .16s ease, box-shadow .16s ease, background .16s ease; }
+main button:not(:disabled):hover { transform: translateY(-1px); }
+main input, main select, main textarea {
+  border-color: #e3ddec !important; border-radius: 11px !important;
+}
+main table thead tr { background: #f8f5fc !important; }
+main table th { color: #625476 !important; letter-spacing: .06em; }
+main table tbody tr:hover { background: #fbf9fe; }
+@media (max-width: 640px) {
+  main > header { padding: 21px !important; }
+  main section { min-width: 0; }
+}
