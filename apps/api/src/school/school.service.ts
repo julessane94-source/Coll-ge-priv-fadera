@@ -167,6 +167,32 @@ export class SchoolService {
     }
   }
 
+  async bulkTransitionStudents(input: { sourceClassId: string; targetYearId: string; promotedClassId: string; repeatedClassId?: string; promotedStudentIds: string[]; repeatedStudentIds: string[] }) {
+    const promotedIds = [...new Set(input.promotedStudentIds || [])];
+    const repeatedIds = [...new Set(input.repeatedStudentIds || [])];
+    if (!input.sourceClassId || !input.targetYearId || !input.promotedClassId || promotedIds.length + repeatedIds.length === 0) throw new BadRequestException("Sélectionnez la classe, l’année suivante et au moins un élève.");
+    if (promotedIds.some(id => repeatedIds.includes(id))) throw new BadRequestException("Un élève ne peut pas être à la fois admis et redoublant.");
+    const [sourceClass, promotedClass, repeatedClass, targetYear] = await Promise.all([
+      this.prisma.schoolClass.findUnique({ where: { id: input.sourceClassId }, include: { academicYear: true } }),
+      this.prisma.schoolClass.findUnique({ where: { id: input.promotedClassId } }),
+      input.repeatedClassId ? this.prisma.schoolClass.findUnique({ where: { id: input.repeatedClassId } }) : Promise.resolve(null),
+      this.prisma.academicYear.findUnique({ where: { id: input.targetYearId } })
+    ]);
+    if (!sourceClass || !targetYear || !promotedClass) throw new NotFoundException("Classe ou année scolaire introuvable.");
+    if (targetYear.isClosed || targetYear.id === sourceClass.academicYearId) throw new BadRequestException("Choisissez une nouvelle année scolaire ouverte.");
+    if (promotedClass.academicYearId !== targetYear.id || (repeatedIds.length && (!repeatedClass || repeatedClass.academicYearId !== targetYear.id))) throw new BadRequestException("Les classes de destination doivent appartenir à la nouvelle année scolaire.");
+    if (repeatedIds.length && !input.repeatedClassId) throw new BadRequestException("Choisissez la classe de redoublement.");
+    const allIds = [...promotedIds, ...repeatedIds];
+    const current = await this.prisma.enrollment.findMany({ where: { studentId: { in: allIds }, classId: sourceClass.id, academicYearId: sourceClass.academicYearId, status: "ACTIVE" }, select: { studentId: true } });
+    if (current.length !== allIds.length) throw new BadRequestException("Certains élèves ne sont pas inscrits activement dans la classe de départ.");
+    return this.prisma.$transaction(async tx => {
+      await tx.enrollment.updateMany({ where: { studentId: { in: allIds }, classId: sourceClass.id, academicYearId: sourceClass.academicYearId, status: "ACTIVE" }, data: { status: "COMPLETED" } });
+      const next = [...promotedIds.map(studentId => ({ studentId, academicYearId: targetYear.id, classId: promotedClass.id, status: "ACTIVE" as const })), ...repeatedIds.map(studentId => ({ studentId, academicYearId: targetYear.id, classId: input.repeatedClassId!, status: "ACTIVE" as const }))];
+      await tx.enrollment.createMany({ data: next });
+      return { processed: next.length, promoted: promotedIds.length, repeated: repeatedIds.length, targetYear: targetYear.name };
+    });
+  }
+
   async createEnrollment(dto: CreateEnrollmentDto) {
     const [student, year, schoolClass] = await Promise.all([
       this.prisma.student.findUnique({ where: { id: dto.studentId }, select: { id: true, status: true } }),
