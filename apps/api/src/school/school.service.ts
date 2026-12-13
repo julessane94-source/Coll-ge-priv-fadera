@@ -86,7 +86,7 @@ export class SchoolService {
       const student = await tx.student.create({ data: { matricule, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(), birthDate: dto.birthDate ? new Date(dto.birthDate) : undefined, birthPlace: dto.birthPlace?.trim(), gender: dto.gender, address: dto.address?.trim(), phone: dto.phone?.trim() } });
       await tx.enrollment.create({ data: { studentId: student.id, academicYearId: schoolClass.academicYearId, classId: schoolClass.id, status: "ACTIVE" } });
       const guardianPhone = dto.guardianPhone.replace(/[^0-9+]/g, "");
-      const phoneDigits = guardianPhone.replace(/\\D/g, "");
+      const phoneDigits = guardianPhone.replace(/\D/g, "");
       if (phoneDigits.length < 8) throw new BadRequestException("Le numéro du parent est invalide.");
       let guardian = await tx.guardian.findFirst({ where: { phone: guardianPhone } });
       if (!guardian) {
