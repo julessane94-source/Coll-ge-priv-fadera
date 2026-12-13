@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "crypto";
+import * as argon2 from "argon2";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateStudentDto } from "./dto/create-student.dto";
 import { UpdateStudentDto } from "./dto/update-student.dto";
@@ -14,6 +15,8 @@ import { CreateAcademicYearDto } from "./dto/create-academic-year.dto";
 import { CreateEnrollmentDto } from "./dto/create-enrollment.dto";
 import { CreateGuardianDto } from "./dto/create-guardian.dto";
 import { CreateTeacherDto } from "./dto/create-teacher.dto";
+import { CreateSchoolFeeDto } from "./dto/create-school-fee.dto";
+import { CreatePaymentDto } from "./dto/create-payment.dto";
 
 @Injectable()
 export class SchoolService {
@@ -82,7 +85,33 @@ export class SchoolService {
     return this.prisma.$transaction(async (tx) => {
       const student = await tx.student.create({ data: { matricule, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(), birthDate: dto.birthDate ? new Date(dto.birthDate) : undefined, birthPlace: dto.birthPlace?.trim(), gender: dto.gender, address: dto.address?.trim(), phone: dto.phone?.trim() } });
       await tx.enrollment.create({ data: { studentId: student.id, academicYearId: schoolClass.academicYearId, classId: schoolClass.id, status: "ACTIVE" } });
-      return { ...student, enrollments: [{ schoolClass, academicYear: schoolClass.academicYear, status: "ACTIVE" }] };
+      const guardianPhone = dto.guardianPhone.replace(/[^0-9+]/g, "");
+      const phoneDigits = guardianPhone.replace(/\D/g, "");
+      if (phoneDigits.length < 8) throw new BadRequestException("Le numéro du parent est invalide.");
+      let guardian = await tx.guardian.findFirst({ where: { phone: guardianPhone } });
+      let parentAccountCreated = false;
+      if (!guardian) {
+        const initialParentPassword = process.env.PARENT_INITIAL_PASSWORD;
+        if (!initialParentPassword || initialParentPassword.length < 12) throw new ConflictException("Le mot de passe initial des parents doit être configuré côté serveur (12 caractères minimum).");
+        const passwordHash = await argon2.hash(initialParentPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+        const user = await tx.user.create({ data: { email: `parent.${phoneDigits}@parents.fodefadera.local`, passwordHash, firstName: dto.guardianFirstName.trim(), lastName: dto.guardianLastName.trim(), role: "PARENT", status: "ACTIVE", mustChangePassword: true } });
+        guardian = await tx.guardian.create({ data: { firstName: dto.guardianFirstName.trim(), lastName: dto.guardianLastName.trim(), phone: guardianPhone, userId: user.id } });
+        parentAccountCreated = true;
+      } else {
+        if (guardian.firstName.toLowerCase() !== dto.guardianFirstName.trim().toLowerCase() || guardian.lastName.toLowerCase() !== dto.guardianLastName.trim().toLowerCase()) {
+          throw new ConflictException("Ce numéro est déjà associé à un responsable portant un autre nom.");
+        }
+        if (!guardian.userId) {
+          const initialParentPassword = process.env.PARENT_INITIAL_PASSWORD;
+          if (!initialParentPassword || initialParentPassword.length < 12) throw new ConflictException("Le mot de passe initial des parents doit être configuré côté serveur (12 caractères minimum).");
+          const passwordHash = await argon2.hash(initialParentPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+          const user = await tx.user.create({ data: { email: `parent.${phoneDigits}@parents.fodefadera.local`, passwordHash, firstName: guardian.firstName, lastName: guardian.lastName, role: "PARENT", status: "ACTIVE", mustChangePassword: true } });
+          guardian = await tx.guardian.update({ where: { id: guardian.id }, data: { userId: user.id } });
+          parentAccountCreated = true;
+        }
+      }
+      await tx.studentGuardian.create({ data: { studentId: student.id, guardianId: guardian.id, relation: dto.guardianRelation.trim(), isPrimary: true } });
+      return { ...student, enrollments: [{ schoolClass, academicYear: schoolClass.academicYear, status: "ACTIVE" }], guardian: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, parentAccountCreated };
     });
   }
 
@@ -228,6 +257,40 @@ export class SchoolService {
     }
   }
 
+  async listFinance(classId?: string) {
+    const fees = await this.prisma.schoolFee.findMany({ where: classId ? { classId } : undefined, include: { academicYear: { select: { name: true } }, schoolClass: { select: { name: true, level: true } }, payments: { select: { amount: true } } }, orderBy: [{ dueDate: "asc" }, { label: "asc" }] });
+    const students = await this.prisma.student.findMany({ where: { status: "ACTIVE", ...(classId ? { enrollments: { some: { classId, status: "ACTIVE" } } } : {}) }, select: { id: true, matricule: true, firstName: true, lastName: true, payments: { include: { fee: { select: { id: true, label: true, amount: true, academicYear: { select: { name: true } } } } }, orderBy: { paidAt: "desc" } }, grades: { orderBy: { recordedAt: "desc" } }, attendance: { orderBy: { date: "desc" }, take: 100 } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], take: 500 });
+    return { fees: fees.map(f => ({ ...f, paidAmount: f.payments.reduce((sum,p) => sum + Number(p.amount),0), remaining: Math.max(0, Number(f.amount)-f.payments.reduce((sum,p)=>sum+Number(p.amount),0)) })), students };
+  }
+
+  async createSchoolFee(dto: CreateSchoolFeeDto) {
+    const [year, schoolClass] = await Promise.all([this.prisma.academicYear.findUnique({where:{id:dto.academicYearId}}),this.prisma.schoolClass.findUnique({where:{id:dto.classId}})]);
+    if (!year || !schoolClass) throw new NotFoundException("Année ou classe introuvable.");
+    if (year.isClosed || schoolClass.academicYearId !== year.id) throw new BadRequestException("Choisissez une classe d'une année scolaire ouverte.");
+    return this.prisma.schoolFee.create({data:{label:dto.label.trim(),amount:dto.amount,dueDate:new Date(dto.dueDate),academicYearId:year.id,classId:schoolClass.id}});
+  }
+
+  async recordPayment(dto: CreatePaymentDto) {
+    const [student,fee] = await Promise.all([this.prisma.student.findUnique({where:{id:dto.studentId}}),this.prisma.schoolFee.findUnique({where:{id:dto.feeId},include:{schoolClass:true}})]);
+    if (!student || !fee) throw new NotFoundException("Élève ou échéance introuvable.");
+    const enrollment = await this.prisma.enrollment.findFirst({where:{studentId:student.id,classId:fee.classId,academicYearId:fee.academicYearId,status:"ACTIVE"}});
+    if (!enrollment) throw new BadRequestException("Cet élève n'est pas inscrit dans la classe concernée par cette échéance.");
+    const alreadyPaid = await this.prisma.studentPayment.aggregate({where:{studentId:student.id,feeId:fee.id},_sum:{amount:true}});
+    const remaining = Number(fee.amount)-Number(alreadyPaid._sum.amount ?? 0);
+    if (dto.amount > remaining + 0.001) throw new BadRequestException("Le montant dépasse le solde restant.");
+    const receiptNumber = "FDF-REC-" + new Date().getFullYear() + "-" + randomUUID().replace(/-/g,"").slice(0,8).toUpperCase();
+    return this.prisma.studentPayment.create({data:{studentId:student.id,feeId:fee.id,amount:dto.amount,method:dto.method.trim(),receiptNumber},include:{student:{select:{matricule:true,firstName:true,lastName:true}},fee:{select:{label:true,amount:true}}}});
+  }
+
+  async getParentPortal(userId: string) {
+    const guardian = await this.prisma.guardian.findUnique({
+      where: { userId },
+      include: { students: { include: { student: { include: { enrollments: { where: { status: "ACTIVE" }, include: { academicYear: true, schoolClass: true } }, payments: { include: { fee: { include: { academicYear: true } } }, orderBy: { paidAt: "desc" } }, grades: { orderBy: { recordedAt: "desc" } }, attendance: { orderBy: { date: "desc" }, take: 100 } } } } } }
+    });
+    if (!guardian) throw new NotFoundException("Profil parent introuvable.");
+    return { parent: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, children: guardian.students.map(link => ({ relation: link.relation, student: { id: link.student.id, matricule: link.student.matricule, firstName: link.student.firstName, lastName: link.student.lastName, enrollments: link.student.enrollments, payments: link.student.payments, grades: link.student.grades, attendance: link.student.attendance } })) };
+  }
+
   listGuardians(q?: string) {
     const search = q?.trim();
     return this.prisma.guardian.findMany({
@@ -310,23 +373,87 @@ export class SchoolService {
 
   async createTeacher(dto: CreateTeacherDto) {
     try {
-      return await this.prisma.teacherProfile.create({
-        data: {
-          firstName: dto.firstName.trim(),
-          lastName: dto.lastName.trim(),
-          email: dto.email?.trim().toLowerCase(),
-          phone: dto.phone.trim(),
-          employeeNumber: dto.employeeNumber?.trim() || undefined,
-          specialty: dto.specialty?.trim(),
-          hiredAt: dto.hiredAt ? new Date(dto.hiredAt) : undefined
+      return await this.prisma.$transaction(async (tx) => {
+        let userId: string | undefined;
+        const email = dto.email?.trim().toLowerCase();
+        if (email) {
+          const initialPassword = process.env.STAFF_INITIAL_PASSWORD;
+          if (!initialPassword || initialPassword.length < 12) throw new ConflictException("Le mot de passe initial du personnel doit être configuré côté serveur (12 caractères minimum).");
+          const passwordHash = await argon2.hash(initialPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+          const user = await tx.user.create({ data: { email, passwordHash, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(), role: "ENSEIGNANT", status: "ACTIVE", mustChangePassword: true } });
+          userId = user.id;
         }
+        const teacher = await tx.teacherProfile.create({
+          data: {
+            firstName: dto.firstName.trim(),
+            lastName: dto.lastName.trim(),
+            email,
+            phone: dto.phone.trim(),
+            employeeNumber: dto.employeeNumber?.trim() || undefined,
+            specialty: dto.specialty?.trim(),
+            hiredAt: dto.hiredAt ? new Date(dto.hiredAt) : undefined,
+            userId
+          }
+        });
+        return { ...teacher, accountCreated: Boolean(userId), initialPasswordChangeRequired: Boolean(userId) };
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException("Ce numéro matricule est déjà attribué.");
+        throw new ConflictException("Cet e-mail ou ce numéro matricule est déjà utilisé.");
       }
       throw error;
     }
+  }
+
+
+  async recordGrade(dto: { studentId: string; classId: string; academicYearId: string; subject: string; assessment: string; score: number; maxScore?: number; coefficient?: number; term: string; comment?: string }) {
+    const [student, schoolClass, year, enrollment] = await Promise.all([
+      this.prisma.student.findUnique({ where: { id: dto.studentId } }),
+      this.prisma.schoolClass.findUnique({ where: { id: dto.classId } }),
+      this.prisma.academicYear.findUnique({ where: { id: dto.academicYearId } }),
+      this.prisma.enrollment.findFirst({ where: { studentId: dto.studentId, classId: dto.classId, academicYearId: dto.academicYearId, status: "ACTIVE" } })
+    ]);
+    if (!student || !schoolClass || !year) throw new NotFoundException("Élève, classe ou année introuvable.");
+    if (schoolClass.academicYearId !== year.id || !enrollment) throw new BadRequestException("L'élève n'est pas inscrit dans cette classe pour cette année.");
+    const max = dto.maxScore ?? 20;
+    if (dto.score < 0 || max <= 0 || dto.score > max || (dto.coefficient ?? 1) <= 0) throw new BadRequestException("La note, le barème ou le coefficient est invalide.");
+    return this.prisma.studentGrade.create({ data: { studentId: student.id, classId: schoolClass.id, academicYearId: year.id, subject: dto.subject.trim(), assessment: dto.assessment.trim(), score: dto.score, maxScore: max, coefficient: dto.coefficient ?? 1, term: dto.term.trim(), comment: dto.comment?.trim() } });
+  }
+
+  async listGrades(studentId?: string, classId?: string, academicYearId?: string) {
+    return this.prisma.studentGrade.findMany({
+      where: { ...(studentId ? { studentId } : {}), ...(classId ? { classId } : {}), ...(academicYearId ? { academicYearId } : {}) },
+      include: { student: { select: { matricule: true, firstName: true, lastName: true } }, schoolClass: { select: { name: true } }, academicYear: { select: { name: true } } },
+      orderBy: [{ term: "asc" }, { subject: "asc" }, { recordedAt: "desc" }]
+    });
+  }
+
+  async recordAttendance(dto: { studentId: string; classId: string; academicYearId: string; date: string; status: string; reason?: string }) {
+    if (!["PRESENT", "ABSENT", "LATE", "EXCUSED"].includes(dto.status)) throw new BadRequestException("Statut de présence invalide.");
+    const [student, schoolClass, year, enrollment] = await Promise.all([
+      this.prisma.student.findUnique({ where: { id: dto.studentId } }),
+      this.prisma.schoolClass.findUnique({ where: { id: dto.classId } }),
+      this.prisma.academicYear.findUnique({ where: { id: dto.academicYearId } }),
+      this.prisma.enrollment.findFirst({ where: { studentId: dto.studentId, classId: dto.classId, academicYearId: dto.academicYearId, status: "ACTIVE" } })
+    ]);
+    if (!student || !schoolClass || !year) throw new NotFoundException("Élève, classe ou année introuvable.");
+    if (schoolClass.academicYearId !== year.id || !enrollment) throw new BadRequestException("L'élève n'est pas inscrit dans cette classe pour cette année.");
+    const date = new Date(dto.date);
+    if (Number.isNaN(date.getTime())) throw new BadRequestException("Date invalide.");
+    return this.prisma.attendanceRecord.upsert({
+      where: { studentId_date: { studentId: student.id, date } },
+      create: { studentId: student.id, classId: schoolClass.id, academicYearId: year.id, date, status: dto.status, reason: dto.reason?.trim() },
+      update: { classId: schoolClass.id, academicYearId: year.id, status: dto.status, reason: dto.reason?.trim() }
+    });
+  }
+
+  async listAttendance(classId?: string, date?: string, studentId?: string) {
+    return this.prisma.attendanceRecord.findMany({
+      where: { ...(classId ? { classId } : {}), ...(studentId ? { studentId } : {}), ...(date ? { date: new Date(date) } : {}) },
+      include: { student: { select: { matricule: true, firstName: true, lastName: true } }, schoolClass: { select: { name: true } } },
+      orderBy: [{ date: "desc" }, { student: { lastName: "asc" } }],
+      take: 500
+    });
   }
 
 }

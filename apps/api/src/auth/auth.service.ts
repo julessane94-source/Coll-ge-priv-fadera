@@ -11,11 +11,10 @@ export class AuthService {
     private readonly jwt: JwtService
   ) {}
 
-  async login(email: string, password: string) {
-    const normalizedEmail = email.trim().toLowerCase();
-    const user = await this.prisma.user.findUnique({
-      where: { email: normalizedEmail }
-    });
+  async login(identifier: string, password: string) {
+    const value = identifier.trim();
+    const normalizedEmail = value.includes("@") ? value.toLowerCase() : `parent.${value.replace(/\D/g, "")}@parents.fodefadera.local`;
+    const user = await this.prisma.user.findUnique({ where: { email: normalizedEmail } });
 
     if (!user || user.status !== "ACTIVE") {
       throw new UnauthorizedException("Identifiants incorrects.");
@@ -27,6 +26,15 @@ export class AuthService {
     }
 
     return this.issueSession(user);
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    if (newPassword.length < 12) throw new ConflictException("Le nouveau mot de passe doit contenir au moins 12 caractères.");
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !(await argon2.verify(user.passwordHash, currentPassword).catch(() => false))) throw new UnauthorizedException("Mot de passe actuel incorrect.");
+    const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: false } });
+    return { success: true };
   }
 
   async createInitialPrincipal(email: string, password: string) {
@@ -86,13 +94,15 @@ export class AuthService {
     firstName: string;
     lastName: string;
     role: UserRole;
+    mustChangePassword?: boolean;
   }) {
     const safeUser = {
       id: user.id,
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
-      role: user.role
+      role: user.role,
+      mustChangePassword: user.mustChangePassword ?? false
     };
 
     const accessToken = await this.jwt.signAsync({
@@ -100,7 +110,8 @@ export class AuthService {
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
-      role: user.role
+      role: user.role,
+      mustChangePassword: user.mustChangePassword ?? false
     });
 
     return { accessToken, user: safeUser };

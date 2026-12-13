@@ -28,11 +28,17 @@ export class JwtAuthGuard implements CanActivate {
       // changed roles take effect immediately instead of waiting for token expiry.
       const user = await this.prisma.user.findUnique({
         where: { id: payload.sub },
-        select: { id: true, email: true, firstName: true, lastName: true, role: true, status: true }
+        select: { id: true, email: true, firstName: true, lastName: true, role: true, status: true, mustChangePassword: true }
       });
 
       if (!user || user.status !== "ACTIVE") {
         throw new UnauthorizedException("Compte indisponible.");
+      }
+
+      const route = String(request.path || request.url || "");
+      const allowedDuringPasswordChange = route.endsWith("/auth/change-password") || route.endsWith("/auth/me");
+      if (user.mustChangePassword && !allowedDuringPasswordChange) {
+        throw new UnauthorizedException("Vous devez changer votre mot de passe provisoire avant de continuer.");
       }
 
       request.user = {

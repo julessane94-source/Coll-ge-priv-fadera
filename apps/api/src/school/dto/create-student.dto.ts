@@ -24,4 +24,16 @@ export class CreateStudentDto {
 
   @IsOptional() @IsString() @MaxLength(30)
   phone?: string;
+
+  @IsString() @MinLength(1) @MaxLength(80)
+  guardianFirstName!: string;
+
+  @IsString() @MinLength(1) @MaxLength(80)
+  guardianLastName!: string;
+
+  @IsString() @MinLength(6) @MaxLength(30)
+  guardianPhone!: string;
+
+  @IsString() @MinLength(2) @MaxLength(40)
+  guardianRelation!: string;
 }

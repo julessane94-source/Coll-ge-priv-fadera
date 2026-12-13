@@ -24,7 +24,7 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   async login(@Body() body: LoginDto, @Res({ passthrough: true }) response: Response) {
-    const result = await this.auth.login(body.email, body.password);
+    const result = await this.auth.login(body.email ?? body.identifier ?? "", body.password);
     this.setSessionCookie(response, result.accessToken);
     return { user: result.user, expiresIn: 900 };
   }
@@ -36,7 +36,7 @@ export class AuthController {
     @Body() body: LoginDto,
     @Res({ passthrough: true }) response: Response
   ) {
-    const result = await this.auth.createInitialPrincipal(body.email, body.password);
+    const result = await this.auth.createInitialPrincipal(body.email ?? "", body.password);
     this.setSessionCookie(response, result.accessToken);
     return { user: result.user, expiresIn: 900 };
   }
@@ -51,6 +51,13 @@ export class AuthController {
       path: "/"
     });
     return { success: true };
+  }
+
+  @Post("change-password")
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  changePassword(@CurrentUser() user: AuthenticatedUser, @Body() body: { currentPassword: string; newPassword: string }) {
+    return this.auth.changePassword(user.id, body.currentPassword, body.newPassword);
   }
 
   @Get("me")
