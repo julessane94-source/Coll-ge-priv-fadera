@@ -47,7 +47,7 @@ export class AuthController {
     response.clearCookie("fode_session", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
       path: "/"
     });
     return { success: true };
