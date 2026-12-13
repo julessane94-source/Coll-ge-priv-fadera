@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "crypto";
+import * as argon2 from "argon2";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateStudentDto } from "./dto/create-student.dto";
 import { UpdateStudentDto } from "./dto/update-student.dto";
@@ -82,7 +83,19 @@ export class SchoolService {
     return this.prisma.$transaction(async (tx) => {
       const student = await tx.student.create({ data: { matricule, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(), birthDate: dto.birthDate ? new Date(dto.birthDate) : undefined, birthPlace: dto.birthPlace?.trim(), gender: dto.gender, address: dto.address?.trim(), phone: dto.phone?.trim() } });
       await tx.enrollment.create({ data: { studentId: student.id, academicYearId: schoolClass.academicYearId, classId: schoolClass.id, status: "ACTIVE" } });
-      return { ...student, enrollments: [{ schoolClass, academicYear: schoolClass.academicYear, status: "ACTIVE" }] };
+      const guardianPhone = dto.guardianPhone.replace(/[^0-9+]/g, "");
+      const phoneDigits = guardianPhone.replace(/\\D/g, "");
+      if (phoneDigits.length < 8) throw new BadRequestException("Le numéro du parent est invalide.");
+      let guardian = await tx.guardian.findFirst({ where: { phone: guardianPhone } });
+      if (!guardian) {
+        const passwordHash = await argon2.hash("passerfadera", { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+        const user = await tx.user.create({ data: { email: `parent.${phoneDigits}@parents.fodefadera.local`, passwordHash, firstName: dto.guardianFirstName.trim(), lastName: dto.guardianLastName.trim(), role: "PARENT", status: "ACTIVE", mustChangePassword: true } });
+        guardian = await tx.guardian.create({ data: { firstName: dto.guardianFirstName.trim(), lastName: dto.guardianLastName.trim(), phone: guardianPhone, userId: user.id } });
+      } else if (guardian.firstName.toLowerCase() !== dto.guardianFirstName.trim().toLowerCase() || guardian.lastName.toLowerCase() !== dto.guardianLastName.trim().toLowerCase()) {
+        throw new ConflictException("Ce numéro est déjà associé à un responsable portant un autre nom.");
+      }
+      await tx.studentGuardian.create({ data: { studentId: student.id, guardianId: guardian.id, relation: dto.guardianRelation.trim(), isPrimary: true } });
+      return { ...student, enrollments: [{ schoolClass, academicYear: schoolClass.academicYear, status: "ACTIVE" }], guardian: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, parentAccountCreated: !guardian.userId };
     });
   }
 
@@ -226,6 +239,15 @@ export class SchoolService {
       }
       throw error;
     }
+  }
+
+  async getParentPortal(userId: string) {
+    const guardian = await this.prisma.guardian.findUnique({
+      where: { userId },
+      include: { students: { include: { student: { include: { enrollments: { where: { status: "ACTIVE" }, include: { academicYear: true, schoolClass: true } } } } } } }
+    });
+    if (!guardian) throw new NotFoundException("Profil parent introuvable.");
+    return { parent: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, children: guardian.students.map(link => ({ relation: link.relation, student: { id: link.student.id, matricule: link.student.matricule, firstName: link.student.firstName, lastName: link.student.lastName, enrollments: link.student.enrollments } })) };
   }
 
   listGuardians(q?: string) {
