@@ -42,8 +42,21 @@ export default function DashboardPage() {
     router.replace("/login");
   }
 
-  if (loading || !user) {
+  if (loading) {
     return <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#667085" }}>Vérification de votre session...</main>;
+  }
+
+  if (!user) {
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f4f7fb" }}>
+        <section style={{ maxWidth: 440, width: "100%", background: "white", border: "1px solid #e4eaf1", borderRadius: 14, padding: 24, color: "#12345b" }}>
+          <h1 style={{ fontSize: 22, marginTop: 0 }}>Connexion momentanément indisponible</h1>
+          <p role="alert" style={{ color: "#667085", lineHeight: 1.6 }}>{sessionError || "Votre session n'a pas pu être vérifiée."}</p>
+          <button onClick={() => window.location.reload()} style={{ border: 0, background: "#12345b", color: "white", borderRadius: 8, padding: "11px 16px", cursor: "pointer", marginRight: 10 }}>Réessayer</button>
+          <a href="/login" style={{ color: "#1d5fa7", fontWeight: 600 }}>Retour à la connexion</a>
+        </section>
+      </main>
+    );
   }
 
   return (
