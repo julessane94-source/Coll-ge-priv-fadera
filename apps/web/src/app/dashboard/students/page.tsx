@@ -22,7 +22,7 @@ export default function StudentsPage() {
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ firstName: "", lastName: "", birthDate: "", birthPlace: "", gender: "", phone: "", address: "", classId: "" });
+  const [form, setForm] = useState({ firstName: "", lastName: "", birthDate: "", birthPlace: "", gender: "", phone: "", address: "", classId: "", guardianFirstName: "", guardianLastName: "", guardianPhone: "", guardianRelation: "Père" });
 
   async function load() {
     setLoading(true);
@@ -56,7 +56,7 @@ export default function StudentsPage() {
       if (response.status === 401) { router.replace("/login"); return; }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "La création de l'élève a échoué.");
-      setForm({ firstName: "", lastName: "", birthDate: "", birthPlace: "", gender: "", phone: "", address: "", classId: "" });
+      setForm({ firstName: "", lastName: "", birthDate: "", birthPlace: "", gender: "", phone: "", address: "", classId: "", guardianFirstName: "", guardianLastName: "", guardianPhone: "", guardianRelation: "Père" });
       setShowForm(false);
       await load();
     } catch (e) {
@@ -87,9 +87,13 @@ export default function StudentsPage() {
               ["firstName","Prénom *"],["lastName","Nom *"],["birthDate","Date de naissance"],["birthPlace","Lieu de naissance"],["phone","Téléphone"],["address","Adresse"]
             ] as const).map(([key,label]) => <label key={key} style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>{label}<input required={key === "firstName" || key === "lastName"} type={key === "birthDate" ? "date" : "text"} value={form[key]} onChange={e => setForm(current => ({ ...current, [key]: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", color: "#1d2939" }} /></label>)}
             <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Classe à affecter *<select required value={form.classId} onChange={e => setForm(current => ({ ...current, classId: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", background: "white" }}><option value="">Choisir une classe</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name} · {c.level}</option>)}</select></label>
-            <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Sexe<select value={form.gender} onChange={e => setForm(current => ({ ...current, gender: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", background: "white" }}><option value="">Non précisé</option><option value="M">Masculin</option><option value="F">Féminin</option></select></label>
+            <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Prénom du parent / tuteur *<input required value={form.guardianFirstName} onChange={e => setForm(current => ({ ...current, guardianFirstName: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", color: "#1d2939" }} /></label>
+          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Nom du parent / tuteur *<input required value={form.guardianLastName} onChange={e => setForm(current => ({ ...current, guardianLastName: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", color: "#1d2939" }} /></label>
+          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Téléphone du parent (identifiant) *<input required type="tel" value={form.guardianPhone} onChange={e => setForm(current => ({ ...current, guardianPhone: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", color: "#1d2939" }} /></label>
+          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Lien avec l'élève *<select required value={form.guardianRelation} onChange={e => setForm(current => ({ ...current, guardianRelation: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", background: "white" }}><option>Père</option><option>Mère</option><option>Tuteur</option><option>Tutrice</option><option>Autre</option></select></label>
+          <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Sexe<select value={form.gender} onChange={e => setForm(current => ({ ...current, gender: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", background: "white" }}><option value="">Non précisé</option><option value="M">Masculin</option><option value="F">Féminin</option></select></label>
           </div>
-          <p style={{ color: "#667085", fontSize: 12, margin: "12px 0 0" }}>Le matricule sera attribué automatiquement et restera définitivement associé à cet élève, même après son départ de l’établissement.</p>
+          <p style={{ color: "#667085", fontSize: 12, margin: "12px 0 0" }}>Le matricule est permanent. Le parent reçoit un accès avec son numéro de téléphone et un mot de passe provisoire à changer dès la première connexion.</p>
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}><button disabled={saving || classes.length === 0} style={{ background: "#1d5fa7", color: "white", border: 0, borderRadius: 8, padding: "11px 18px", fontWeight: 700 }}>{saving ? "Enregistrement..." : "Enregistrer l'élève"}</button></div>
         </form>}
         <section style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "22px 0 14px" }}>
