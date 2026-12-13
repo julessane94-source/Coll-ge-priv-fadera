@@ -9,6 +9,7 @@ const groups = [
   { title: "SCOLARITÉ", items: [
     { label: "Élèves & inscriptions", href: "/dashboard/students", icon: "♧" },
     { label: "Classes", href: "/dashboard/classes", icon: "▦" },
+    { label: "Passage / redoublement", href: "/dashboard/progression", icon: "⇧" },
     { label: "Années scolaires", href: "/dashboard/academic-years", icon: "◷" },
     { label: "Parents & responsables", href: "/dashboard/guardians", icon: "♡" }
   ]},
