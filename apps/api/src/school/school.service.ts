@@ -40,7 +40,7 @@ export class SchoolService {
         } : {})
       },
       select: {
-        id: true, matricule: true, firstName: true, lastName: true,
+        id: true, matricule: true, firstName: true, lastName: true, userId: true,
         birthDate: true, birthPlace: true, gender: true, phone: true,
         status: true, createdAt: true,
         enrollments: {
