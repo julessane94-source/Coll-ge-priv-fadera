@@ -7,15 +7,19 @@ import { useRouter } from "next/navigation";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 type Student = {
   id: string; matricule: string; firstName: string; lastName: string;
-  birthDate?: string | null; phone?: string | null;
+  birthDate?: string | null; phone?: string | null; userId?: string | null;
   enrollments?: Array<{ schoolClass: { name: string; level: string }; academicYear: { name: string } }>;
 };
 type SchoolClass = { id: string; name: string; level: string; series?: string | null };
+type StudentAccount = { id: string; email: string; firstName: string; lastName: string };
 
 export default function StudentsPage() {
   const router = useRouter();
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [accounts, setAccounts] = useState<StudentAccount[]>([]);
+  const [selectedAccounts, setSelectedAccounts] = useState<Record<string,string>>({});
+  const [linkingId, setLinkingId] = useState("");
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -30,19 +34,40 @@ export default function StudentsPage() {
     try {
       const [studentResponse, classResponse] = await Promise.all([
         fetch(`${API_URL}/students?q=${encodeURIComponent(query)}&classId=${encodeURIComponent(classId)}`, { credentials: "include" }),
-        fetch(`${API_URL}/classes`, { credentials: "include" })
+        fetch(`${API_URL}/classes`, { credentials: "include" }),
+        fetch(`${API_URL}/students/available-accounts`, { credentials: "include" })
       ]);
       if (studentResponse.status === 401 || classResponse.status === 401) { router.replace("/login"); return; }
       if (!studentResponse.ok || !classResponse.ok) throw new Error("Impossible de charger les données scolaires.");
-      const [studentData, classData] = await Promise.all([studentResponse.json(), classResponse.json()]);
+      const [studentData, classData, accountData] = await Promise.all([studentResponse.json(), classResponse.json(), fetch(`${API_URL}/students/available-accounts`, { credentials: "include" }).then(r => r.ok ? r.json() : [])]);
       setStudents(studentData);
       setClasses(classData);
+      setAccounts(accountData);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Une erreur est survenue.");
     } finally { setLoading(false); }
   }
 
   useEffect(() => { load(); }, [query, classId]);
+
+  async function linkAccount(studentId: string) {
+    const userId = selectedAccounts[studentId];
+    if (!userId) return;
+    setLinkingId(studentId); setError("");
+    try {
+      const response = await fetch(`${API_URL}/students/${studentId}/account`, {
+        method: "PATCH", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Association du compte impossible.");
+      setSelectedAccounts(current => ({ ...current, [studentId]: "" }));
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Une erreur est survenue.");
+    } finally { setLinkingId(""); }
+  }
 
   async function createStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,8 +128,8 @@ export default function StudentsPage() {
         <div style={{ color: "#667085", fontSize: 13, marginBottom: 10 }}>{countLabel}</div>
         <div style={{ overflowX: "auto", background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650 }}>
-            <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: "#475467", fontSize: 12 }}><th style={{ padding: 13 }}>MATRICULE</th><th style={{ padding: 13 }}>ÉLÈVE</th><th style={{ padding: 13 }}>CLASSE ACTUELLE</th><th style={{ padding: 13 }}>ANNÉE</th><th style={{ padding: 13 }}>TÉLÉPHONE</th></tr></thead>
-            <tbody>{loading ? <tr><td colSpan={5} style={{ padding: 24, textAlign: "center", color: "#667085" }}>Chargement des dossiers...</td></tr> : students.length === 0 ? <tr><td colSpan={5} style={{ padding: 28, textAlign: "center", color: "#667085" }}>Aucun élève trouvé. Vous pouvez créer le premier dossier.</td></tr> : students.map(student => {
+            <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: "#475467", fontSize: 12 }}><th style={{ padding: 13 }}>MATRICULE</th><th style={{ padding: 13 }}>ÉLÈVE</th><th style={{ padding: 13 }}>CLASSE ACTUELLE</th><th style={{ padding: 13 }}>ANNÉE</th><th style={{ padding: 13 }}>TÉLÉPHONE</th><th style={{ padding: 13 }}>COMPTE ÉLÈVE</th></tr></thead>
+            <tbody>{loading ? <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: "#667085" }}>Chargement des dossiers...</td></tr> : students.length === 0 ? <tr><td colSpan={5} style={{ padding: 28, textAlign: "center", color: "#667085" }}>Aucun élève trouvé. Vous pouvez créer le premier dossier.</td></tr> : students.map(student => {
               const enrollment = student.enrollments?.[0];
               return <tr key={student.id} style={{ borderTop: "1px solid #eef2f6", color: "#344054", fontSize: 14 }}>
                 <td style={{ padding: 13, fontWeight: 700, color: "#1d5fa7" }}>{student.matricule}</td>
@@ -112,6 +137,14 @@ export default function StudentsPage() {
                 <td style={{ padding: 13 }}>{enrollment?.schoolClass.name ?? "Non inscrit"}</td>
                 <td style={{ padding: 13 }}>{enrollment?.academicYear.name ?? "—"}</td>
                 <td style={{ padding: 13 }}>{student.phone || "—"}</td>
+                <td style={{ padding: 13, minWidth: 230 }}>
+                  {student.userId ? <span style={{ color: "#16803c", fontWeight: 700, fontSize: 12 }}>Compte associé</span> : <div style={{ display: "flex", gap: 6 }}>
+                    <select aria-label={`Compte à associer à ${student.firstName} ${student.lastName}`} value={selectedAccounts[student.id] || ""} onChange={e => setSelectedAccounts(current => ({ ...current, [student.id]: e.target.value }))} style={{ minWidth: 0, maxWidth: 180, border: "1px solid #d0d5dd", borderRadius: 7, padding: 7, background: "white", color: "#344054" }}>
+                      <option value="">Choisir un compte</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.lastName} {account.firstName} · {account.email}</option>)}
+                    </select>
+                    <button type="button" disabled={!selectedAccounts[student.id] || linkingId === student.id} onClick={() => linkAccount(student.id)} style={{ border: 0, borderRadius: 7, padding: "7px 9px", background: "#56358e", color: "white", fontWeight: 700 }}>{linkingId === student.id ? "…" : "Lier"}</button>
+                  </div>}
+                </td>
               </tr>;
             })}</tbody>
           </table>
