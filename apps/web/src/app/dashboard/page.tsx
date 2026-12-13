@@ -19,7 +19,8 @@ const modules = [
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);\n  const [sessionError, setSessionError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState("");
 
   useEffect(() => {
     fetch(`${API_URL}/auth/me`, { credentials: "include" })
