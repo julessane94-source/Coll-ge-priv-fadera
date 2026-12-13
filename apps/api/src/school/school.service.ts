@@ -31,7 +31,7 @@ export class SchoolService {
     const [students, classes, teachers, parents, enrollments, grades, attendance, payments] = await Promise.all([
       this.prisma.student.count({ where: { status: "ACTIVE" } }),
       this.prisma.schoolClass.count({ where: currentYear ? { academicYearId: currentYear.id } : undefined }),
-      this.prisma.teacher.count({ where: { status: "ACTIVE" } }),
+      this.prisma.teacherProfile.count({ where: { status: "ACTIVE" } }),
       this.prisma.guardian.count(),
       this.prisma.enrollment.count({ where: { status: "ACTIVE", ...(currentYear ? { academicYearId: currentYear.id } : {}) } }),
       this.prisma.studentGrade.count({ where: currentYear ? { academicYearId: currentYear.id } : undefined }),
