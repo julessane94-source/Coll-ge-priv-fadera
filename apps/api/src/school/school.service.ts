@@ -370,20 +370,33 @@ export class SchoolService {
 
   async createTeacher(dto: CreateTeacherDto) {
     try {
-      return await this.prisma.teacherProfile.create({
-        data: {
-          firstName: dto.firstName.trim(),
-          lastName: dto.lastName.trim(),
-          email: dto.email?.trim().toLowerCase(),
-          phone: dto.phone.trim(),
-          employeeNumber: dto.employeeNumber?.trim() || undefined,
-          specialty: dto.specialty?.trim(),
-          hiredAt: dto.hiredAt ? new Date(dto.hiredAt) : undefined
+      return await this.prisma.$transaction(async (tx) => {
+        let userId: string | undefined;
+        const email = dto.email?.trim().toLowerCase();
+        if (email) {
+          const initialPassword = process.env.STAFF_INITIAL_PASSWORD;
+          if (!initialPassword || initialPassword.length < 12) throw new ConflictException("Le mot de passe initial du personnel doit être configuré côté serveur (12 caractères minimum).");
+          const passwordHash = await argon2.hash(initialPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+          const user = await tx.user.create({ data: { email, passwordHash, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(), role: "ENSEIGNANT", status: "ACTIVE", mustChangePassword: true } });
+          userId = user.id;
         }
+        const teacher = await tx.teacherProfile.create({
+          data: {
+            firstName: dto.firstName.trim(),
+            lastName: dto.lastName.trim(),
+            email,
+            phone: dto.phone.trim(),
+            employeeNumber: dto.employeeNumber?.trim() || undefined,
+            specialty: dto.specialty?.trim(),
+            hiredAt: dto.hiredAt ? new Date(dto.hiredAt) : undefined,
+            userId
+          }
+        });
+        return { ...teacher, accountCreated: Boolean(userId), initialPasswordChangeRequired: Boolean(userId) };
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException("Ce numéro matricule est déjà attribué.");
+        throw new ConflictException("Cet e-mail ou ce numéro matricule est déjà utilisé.");
       }
       throw error;
     }
