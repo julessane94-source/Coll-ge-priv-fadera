@@ -45,7 +45,10 @@ const teacher = [
 ];
 const parent = [{ title: "ESPACE FAMILLE", items: [{ label: "Suivi de mes enfants", href: "/dashboard/parent-space", icon: "♡" }] }];
 const student = [{ title: "MON ESPACE", items: [{ label: "Mes résultats et présences", href: "/dashboard/student-space", icon: "✎" }] }];
-const financier = [{ title: "CAISSE & SCOLARITÉ", items: common.concat([{ label: "Situation financière", href: "/dashboard/finance", icon: "₣" }]) }];
+const financier = [{ title: "GESTION FINANCIÈRE", items: [
+  { label: "Tableau de bord", href: "/dashboard/workspace", icon: "⌂" },
+  { label: "Frais et paiements", href: "/dashboard/finance", icon: "₣" }
+]}];
 const staff = [
   { title: "MON ESPACE", items: common.concat([
     { label: "Mon espace de travail", href: "/dashboard/workspace", icon: "▦" }
@@ -74,46 +77,63 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     if (user?.role === "PARENT") return parent;
     if (user?.role === "ELEVE") return student;
     if (user?.role === "FINANCIER") return financier;
-  if (user && ["SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE"].includes(user.role)) return [{ title: "VIE SCOLAIRE", items: common.concat([
-      ...(user.role === "SURVEILLANT_GENERAL" ? [
+  if (user?.role === "SURVEILLANT_GENERAL") return [{ title: "VIE SCOLAIRE", items: [
+      { label: "Tableau de bord", href: "/dashboard/workspace", icon: "⌂" },
+      ...(
         { label: "Emploi du temps", href: "/dashboard/timetable", icon: "◷" },
         { label: "Élèves & inscriptions", href: "/dashboard/students", icon: "♧" },
         { label: "Classes", href: "/dashboard/classes", icon: "▦" },
         { label: "Bulletins / relevés", href: "/dashboard/bulletins", icon: "▤" }
-      ] : []),
+      ),
       { label: "Appel & présences", href: "/dashboard/attendance", icon: "✓" },
-      { label: "Mon espace de travail", href: "/dashboard/workspace", icon: "▦" }
-  ]) }];
-    if (user && ["SURVEILLANT_GENERAL","FINANCIER","SECRETARIAT","RESPONSABLE_PEDAGOGIQUE","BIBLIOTHECAIRE"].includes(user.role)) return staff;
-    return direction;
+      { label: "Bulletins / relevés", href: "/dashboard/bulletins", icon: "▤" }
+  ] }];
+    if (user?.role === "SECRETARIAT") return [{ title: "SECRÉTARIAT", items: [
+      { label: "Tableau de bord", href: "/dashboard/workspace", icon: "⌂" },
+      { label: "Élèves & inscriptions", href: "/dashboard/students", icon: "♧" },
+      { label: "Parents & responsables", href: "/dashboard/guardians", icon: "♡" },
+      { label: "Classes", href: "/dashboard/classes", icon: "▦" }
+    ]}];
+    if (user?.role === "RESPONSABLE_PEDAGOGIQUE") return [{ title: "SUIVI PÉDAGOGIQUE", items: [
+      { label: "Tableau de bord", href: "/dashboard/workspace", icon: "⌂" },
+      { label: "Progression scolaire", href: "/dashboard/progression", icon: "↗" },
+      { label: "Affectations", href: "/dashboard/assignments", icon: "⌘" },
+      { label: "Bulletins / relevés", href: "/dashboard/bulletins", icon: "▤" },
+      { label: "Classes", href: "/dashboard/classes", icon: "▦" }
+    ]}];
+    if (user?.role === "FINANCIER") return financier;
+    if (user?.role === "BIBLIOTHECAIRE") return [{ title: "BIBLIOTHÈQUE", items: [
+      { label: "Tableau de bord", href: "/dashboard/workspace", icon: "⌂" }
+    ]}];
+    return [];
   }, [user]);
-  const title = user?.role === "SUPER_ADMIN" ? "Console Super administrateur" : user?.role === "PRINCIPAL" ? "Espace Direction" : user?.role === "ENSEIGNANT" ? "Espace Enseignant" : user?.role === "PARENT" ? "Espace Parent" : user?.role === "ELEVE" ? "Espace Élève" : "Espace professionnel";
+  const title = user?.role === "SUPER_ADMIN" ? "Console Super administrateur" : user?.role === "PRINCIPAL" ? "Espace Direction" : user?.role === "ENSEIGNANT" ? "Espace Enseignant" : user?.role === "PARENT" ? "Espace Parent" : user?.role === "ELEVE" ? "Espace Élève" : user?.role === "FINANCIER" ? "Espace Financier" : user?.role === "SURVEILLANT_GENERAL" ? "Espace Vie scolaire" : user?.role === "SECRETARIAT" ? "Espace Secrétariat" : user?.role === "RESPONSABLE_PEDAGOGIQUE" ? "Espace Pédagogique" : user?.role === "BIBLIOTHECAIRE" ? "Espace Bibliothèque" : "Espace professionnel";
   const initials = [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join("").toUpperCase();
   return (
     <div className="school-shell">
       <style jsx global>{`
         .school-shell { min-height:100vh; }
-        .school-sidebar { position:fixed; inset:0 auto 0 0; width:274px; background:linear-gradient(165deg,#24163f 0%,#302052 58%,#3d2864 100%); color:#f6f1ff; padding:25px 17px 18px; display:flex; flex-direction:column; z-index:40; }
+        .school-sidebar { position:fixed; inset:0 auto 0 0; width:274px; background:linear-gradient(165deg,#173b63 0%,#1e4b78 58%,#285f91 100%); color:#f6f1ff; padding:25px 17px 18px; display:flex; flex-direction:column; z-index:40; }
         .school-brand { padding:5px 13px 25px; border-bottom:1px solid #ffffff20; margin-bottom:25px; }
         .school-brand-mark { display:flex; align-items:center; gap:10px; }
-        .school-brand-symbol { display:grid; place-items:center; width:39px; height:39px; border-radius:13px; background:linear-gradient(145deg,#a98ae9,#7450bd); color:white; font-size:19px; font-weight:900; box-shadow:0 8px 18px #130c2870; }
-        .school-brand small { color:#c7b6e6; letter-spacing:1.8px; font-size:9px; font-weight:800; }
+        .school-brand-symbol { display:grid; place-items:center; width:39px; height:39px; border-radius:13px; background:linear-gradient(145deg,#75a9d8,#3979b4); color:white; font-size:19px; font-weight:900; box-shadow:0 8px 18px #130c2870; }
+        .school-brand small { color:#c4d9ec; letter-spacing:1.8px; font-size:9px; font-weight:800; }
         .school-brand strong { display:block; font-size:16px; margin-top:4px; letter-spacing:.3px; }
-        .school-brand span { display:block; color:#c5b8d9; font-size:11px; margin-top:13px; }
+        .school-brand span { display:block; color:#c4d9ec; font-size:11px; margin-top:13px; }
         .school-nav-group { margin-bottom:24px; }
-        .school-nav-title { color:#ad9bc9; font-size:9px; font-weight:800; letter-spacing:1.7px; padding:0 13px 10px; }
-        .school-nav-link { display:flex; align-items:center; gap:12px; color:#ded5ed; text-decoration:none; padding:11px 12px; border-radius:12px; font-size:12px; font-weight:600; margin:3px 0; transition:background .18s ease,color .18s ease,transform .18s ease; }
+        .school-nav-title { color:#9dbbd6; font-size:9px; font-weight:800; letter-spacing:1.7px; padding:0 13px 10px; }
+        .school-nav-link { display:flex; align-items:center; gap:12px; color:#e0edf8; text-decoration:none; padding:11px 12px; border-radius:12px; font-size:12px; font-weight:600; margin:3px 0; transition:background .18s ease,color .18s ease,transform .18s ease; }
         .school-nav-link:hover { background:#ffffff12; color:white; transform:translateX(2px); }
-        .school-nav-link.active { background:linear-gradient(100deg,#f5f0ff,#e8ddff); color:#38235e; font-weight:800; box-shadow:0 7px 18px #130c282b; }
+        .school-nav-link.active { background:linear-gradient(100deg,#f5f0ff,#e8ddff); color:#173b63; font-weight:800; box-shadow:0 7px 18px #130c282b; }
         .school-nav-icon { display:grid; place-items:center; width:27px; height:27px; border-radius:9px; background:#ffffff12; font-size:15px; }
-        .school-nav-link.active .school-nav-icon { background:#d9c9fb; }
+        .school-nav-link.active .school-nav-icon { background:#c9e0f5; }
         .school-sidebar-foot { margin-top:auto; border-top:1px solid #ffffff20; padding:16px 12px 0; color:#b7a8ce; font-size:10px; line-height:1.7; }
         .school-main { margin-left:274px; min-height:100vh; }
         .school-topbar { height:76px; background:#ffffffed; backdrop-filter:blur(16px); border-bottom:1px solid #ebe7f1; display:flex; align-items:center; justify-content:space-between; padding:0 34px; position:sticky; top:0; z-index:20; }
         .school-topbar-title { font-size:13px; font-weight:800; color:#382b4d; letter-spacing:-.01em; }
-        .school-mobile-toggle { display:none; border:1px solid #e6dfef; background:white; border-radius:11px; padding:8px 11px; color:#49316e; font-size:19px; }
+        .school-mobile-toggle { display:none; border:1px solid #e6dfef; background:white; border-radius:11px; padding:8px 11px; color:#245b8d; font-size:19px; }
         .school-user-chip { display:flex; align-items:center; gap:10px; color:#746d82; font-size:11px; font-weight:700; }
-        .school-user-avatar { display:grid; place-items:center; width:35px; height:35px; border-radius:12px; background:#eee7fb; color:#583b8c; font-weight:900; }
+        .school-user-avatar { display:grid; place-items:center; width:35px; height:35px; border-radius:12px; background:#e4f0fa; color:#245b8d; font-weight:900; }
         .school-content { max-width:1500px; margin:0 auto; padding:32px 34px 48px; }
         @media(max-width:800px) {
           .school-sidebar { transform:translateX(-100%); transition:transform .22s ease; box-shadow:12px 0 35px #21143d40; }
