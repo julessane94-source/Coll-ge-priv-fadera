@@ -25,6 +25,12 @@ import { CurrentUser, AuthenticatedUser } from "../auth/current-user.decorator";
 export class SchoolController {
   constructor(private readonly school: SchoolService) {}
 
+  @Get("dashboard/overview")
+  @Roles("PRINCIPAL", "SUPER_ADMIN")
+  schoolOverview() {
+    return this.school.getSchoolOverview();
+  }
+
   @Get("parent/portal")
   @Roles("PARENT")
   parentPortal(@CurrentUser() user: AuthenticatedUser) {
