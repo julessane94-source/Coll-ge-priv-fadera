@@ -762,7 +762,12 @@ export class SchoolService {
 
 
   async recordGrade(dto: { studentId: string; classId: string; academicYearId: string; subject: string; assessment: string; score: number; maxScore?: number; coefficient?: number; term: string; comment?: string }, teacherUserId?: string) {
-    if (teacherUserId) await this.assertTeacherAssignment(teacherUserId, dto.classId, dto.academicYearId, dto.subject);
+    const subject = dto.subject?.trim(), term = dto.term?.trim(), assessment = dto.assessment?.trim();
+    if (!subject || !term || !assessment) throw new BadRequestException("La matière, la période et le type d'évaluation sont obligatoires.");
+    if (teacherUserId) {
+      await this.assertTeacherAssignment(teacherUserId, dto.classId, dto.academicYearId, subject);
+      if (!/^(Devoir [1-3]|Composition)$/.test(assessment)) throw new BadRequestException("Choisissez Devoir 1, Devoir 2, Devoir 3 ou Composition.");
+    }
     const [student, schoolClass, year, enrollment] = await Promise.all([
       this.prisma.student.findUnique({ where: { id: dto.studentId } }),
       this.prisma.schoolClass.findUnique({ where: { id: dto.classId } }),
@@ -774,7 +779,20 @@ export class SchoolService {
     if (year.isClosed) throw new BadRequestException("Impossible de modifier les notes d'une année clôturée.");
     const max = dto.maxScore ?? 20;
     if (dto.score < 0 || max <= 0 || dto.score > max || (dto.coefficient ?? 1) <= 0) throw new BadRequestException("La note, le barème ou le coefficient est invalide.");
-    return this.prisma.studentGrade.create({ data: { studentId: student.id, classId: schoolClass.id, academicYearId: year.id, subject: dto.subject.trim(), assessment: dto.assessment.trim(), score: dto.score, maxScore: max, coefficient: dto.coefficient ?? 1, term: dto.term.trim(), comment: dto.comment?.trim() } });
+    if (teacherUserId) {
+      const scope = { classId: schoolClass.id, academicYearId: year.id, subject: { equals: subject, mode: "insensitive" as const }, term };
+      const existing = await this.prisma.studentGrade.findMany({ where: scope, distinct: ["assessment"], select: { assessment: true } });
+      const names = new Set(existing.map(row => row.assessment));
+      if (!names.has(assessment) && assessment === "Composition" && names.has("Composition")) throw new ConflictException("La composition unique existe déjà pour cette matière et cette période.");
+      if (!names.has(assessment) && assessment.startsWith("Devoir ")) {
+        const count = [...names].filter(name => /^Devoir [1-3]$/.test(name)).length;
+        if (count >= 3) throw new ConflictException("La limite de trois devoirs est atteinte pour cette matière et cette période.");
+        if (assessment !== "Devoir " + (count + 1)) throw new BadRequestException("Les devoirs doivent être créés dans l'ordre.");
+      }
+      const duplicate = await this.prisma.studentGrade.findFirst({ where: { studentId: student.id, ...scope, assessment } });
+      if (duplicate) throw new ConflictException("Une note existe déjà pour cet élève et cette évaluation.");
+    }
+    return this.prisma.studentGrade.create({ data: { studentId: student.id, classId: schoolClass.id, academicYearId: year.id, subject, assessment, score: dto.score, maxScore: max, coefficient: dto.coefficient ?? 1, term, comment: dto.comment?.trim() } });
   }
 
   async listGrades(studentId?: string, classId?: string, academicYearId?: string, teacherUserId?: string) {
