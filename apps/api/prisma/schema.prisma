@@ -142,7 +142,6 @@ model Student {
   enrollments Enrollment[]
   guardians   StudentGuardian[]
   payments    StudentPayment[]
-  cashMovements CashMovement[]
   grades      StudentGrade[]
   attendance  AttendanceRecord[]
   createdAt   DateTime           @default(now())
