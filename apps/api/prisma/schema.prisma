@@ -103,6 +103,7 @@ model AcademicYear {
   grades      StudentGrade[]
   attendance  AttendanceRecord[]
   assignments TeacherAssignment[]
+  timetable   TimetableEntry[]
   createdAt   DateTime      @default(now())
 }
 
@@ -118,6 +119,7 @@ model SchoolClass {
   grades         StudentGrade[]
   attendance     AttendanceRecord[]
   assignments    TeacherAssignment[]
+  timetable      TimetableEntry[]
   createdAt      DateTime     @default(now())
 
   @@unique([name, academicYearId])
@@ -268,8 +270,29 @@ model TeacherAssignment {
   academicYear     AcademicYear   @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
+  timetable        TimetableEntry[]
 
   @@unique([teacherProfileId, classId, academicYearId, subject])
   @@index([teacherProfileId, academicYearId, status])
   @@index([classId, academicYearId, subject])
+}
+
+model TimetableEntry {
+  id             String       @id @default(uuid())
+  classId        String
+  academicYearId String
+  teacherAssignmentId String?
+  dayOfWeek      Int
+  startTime      String       @db.VarChar(5)
+  endTime        String       @db.VarChar(5)
+  subject        String
+  room           String?
+  schoolClass    SchoolClass  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  teacherAssignment TeacherAssignment? @relation(fields: [teacherAssignmentId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([classId, academicYearId, dayOfWeek, startTime])
+  @@index([teacherAssignmentId, dayOfWeek, startTime])
 }

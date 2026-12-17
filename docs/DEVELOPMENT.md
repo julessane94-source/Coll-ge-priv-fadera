@@ -28,7 +28,8 @@
 - `POST /api/auth/login` : connexion par e-mail et mot de passe.
 - `GET /api/auth/me` : profil de la session courante.
 - `POST /api/auth/logout` : fermeture de session.
-- Jeton JWT de 15 minutes dans un cookie HttpOnly, Secure en production, SameSite=Lax.
+- Jeton JWT de 15 minutes dans un cookie HttpOnly ; Secure et SameSite=None en production pour le web hébergé séparément de l'API.
+- Les requêtes qui modifient des données doivent provenir d'une origine déclarée dans `WEB_ORIGIN`. Une requête avec le cookie de session mais sans origine est refusée.
 - Les mots de passe sont hachés avec Argon2id.
 - Les tentatives de connexion sont limitées ; un compte inactif est refusé.
 - Les comptes et rôles sont relus en base sur les routes protégées.
@@ -36,6 +37,7 @@
 Le script d'amorçage ne fonctionne que si aucun utilisateur n'existe. Il crée uniquement un compte PRINCIPAL et refuse de créer un compte supplémentaire. Il n'existe aucune route publique d'inscription ou d'attribution de rôle.
 
 ## Sécurité avant production
-Configurer une limitation de débit au niveau du proxy/hébergeur, utiliser HTTPS, définir WEB_ORIGIN et NEXT_PUBLIC_API_URL avec les domaines réels, vérifier le comportement du cookie entre les domaines choisis et mettre en place une protection CSRF pour toutes les futures routes qui modifient des données via cookie. Activer MFA pour les comptes privilégiés avant la mise en production.
+Configurer une limitation de débit au niveau du proxy/hébergeur, utiliser HTTPS, définir WEB_ORIGIN et NEXT_PUBLIC_API_URL avec les domaines réels, et vérifier le comportement du cookie entre les domaines choisis. Le contrôle d'origine bloque les requêtes intersites qui modifient des données via cookie ; toute nouvelle méthode ou tout nouveau client doit rester compatible avec ce contrôle. Activer MFA pour les comptes privilégiés avant la mise en production.
 
 Ne jamais commiter `.env`, mots de passe, clés JWT, données réelles d'élèves ou exports contenant des données personnelles.
+
