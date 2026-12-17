@@ -28,6 +28,7 @@ export default function StudentsPage() {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [canEdit, setCanEdit] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [editForm, setEditForm] = useState({ firstName: "", lastName: "", birthDate: "", birthPlace: "", gender: "", phone: "", address: "" });
   const [form, setForm] = useState({ firstName: "", lastName: "", birthDate: "", birthPlace: "", gender: "", phone: "", address: "", classId: "", guardianFirstName: "", guardianLastName: "", guardianPhone: "", guardianRelation: "Père" });
@@ -128,6 +129,23 @@ export default function StudentsPage() {
     } finally { setSaving(false); }
   }
 
+
+  async function exportClassRoster(format: "pdf" | "xls") {
+    if (!classId) { setError("Sélectionnez une classe avant l'export."); return; }
+    setExporting(true); setError("");
+    try {
+      const response = await fetch(`${API_URL}/classes/${encodeURIComponent(classId)}/roster`, { credentials: "include" });
+      if (response.status === 401) { router.replace("/login"); return; }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Export impossible.");
+      const rows = data.students.map((s: any, i: number) => `<tr><td>${i + 1}</td><td>${s.matricule}</td><td>${s.lastName}</td><td>${s.firstName}</td><td>${s.gender || ""}</td><td>${s.phone || ""}</td></tr>`).join("");
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>Liste ${data.schoolClass.name}</title><style>body{font-family:Arial;padding:24px;color:#17324f}h1{text-align:center;font-size:20px}p{text-align:center}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #888;padding:8px;text-align:left;font-size:12px}th{background:#eaf0f7}@media print{button{display:none}}</style></head><body><h1>COLLÈGE PRIVÉ FODÉ FADERA</h1><p>Liste des élèves — ${data.schoolClass.name} · ${data.schoolClass.academicYear}</p><table><thead><tr><th>N°</th><th>Matricule</th><th>Nom</th><th>Prénom</th><th>Sexe</th><th>Téléphone</th></tr></thead><tbody>${rows}</tbody></table><p>Total : ${data.students.length} élève(s)</p></body></html>`;
+      if (format === "xls") { const blob = new Blob(["\\ufeff", html], { type: "application/vnd.ms-excel;charset=utf-8" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `liste-${data.schoolClass.name.replace(/[^a-z0-9]+/gi,"-")}.xls`; a.click(); URL.revokeObjectURL(url); }
+      else { const w = window.open("", "_blank"); if (!w) throw new Error("Autorisez les fenêtres pop-up pour générer le PDF."); w.document.write(html); w.document.close(); w.focus(); setTimeout(() => w.print(), 300); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Export impossible."); }
+    finally { setExporting(false); }
+  }
+
   const countLabel = useMemo(() => `${students.length} élève(s) affiché(s)`, [students.length]);
 
   return (
@@ -174,7 +192,7 @@ export default function StudentsPage() {
           <select value={classId} onChange={e => setClassId(e.target.value)} style={{ flex: "0 1 220px", height: 44, border: "1px solid #d0d5dd", borderRadius: 8, padding: "0 10px", background: "white", color: "#1d2939" }}><option value="">Toutes les classes</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name} · {c.level}</option>)}</select>
         </section>
         <div style={{ color: "#667085", fontSize: 13, marginBottom: 10 }}>{countLabel}</div>
-        <div style={{ overflowX: "auto", background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
+        <div style={{display:"flex",gap:10,flexWrap:"wrap",margin:"16px 0"}}><button type="button" disabled={!classId||exporting} onClick={()=>exportClassRoster("pdf")} style={{padding:"10px 14px",background:"#12345b",color:"white",border:0,borderRadius:8,fontWeight:700}}>Télécharger PDF</button><button type="button" disabled={!classId||exporting} onClick={()=>exportClassRoster("xls")} style={{padding:"10px 14px",background:"#167647",color:"white",border:0,borderRadius:8,fontWeight:700}}>Télécharger Excel</button></div><div style={{ overflowX: "auto", background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650 }}>
             <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: "#475467", fontSize: 12 }}><th style={{ padding: 13 }}>MATRICULE</th><th style={{ padding: 13 }}>ÉLÈVE</th><th style={{ padding: 13 }}>CLASSE ACTUELLE</th><th style={{ padding: 13 }}>ANNÉE</th><th style={{ padding: 13 }}>TÉLÉPHONE</th><th style={{ padding: 13 }}>COMPTE ÉLÈVE</th><th style={{ padding: 13 }}>ACTIONS</th></tr></thead>
             <tbody>{loading ? <tr><td colSpan={7} style={{ padding: 24, textAlign: "center", color: "#667085" }}>Chargement des dossiers...</td></tr> : students.length === 0 ? <tr><td colSpan={7} style={{ padding: 28, textAlign: "center", color: "#667085" }}>Aucun élève trouvé. Vous pouvez créer le premier dossier.</td></tr> : students.map(student => {

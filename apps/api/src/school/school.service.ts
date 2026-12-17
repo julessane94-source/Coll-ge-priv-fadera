@@ -436,6 +436,35 @@ export class SchoolService {
     return this.prisma.studentPayment.create({data:{studentId:student.id,feeId:fee.id,amount:dto.amount,method:dto.method.trim(),receiptNumber},include:{student:{select:{matricule:true,firstName:true,lastName:true}},fee:{select:{label:true,amount:true}}}});
   }
 
+
+  async getClassRoster(classId: string) {
+    const schoolClass = await this.prisma.schoolClass.findUnique({ where: { id: classId }, include: { academicYear: { select: { name: true } } } });
+    if (!schoolClass) throw new NotFoundException("Classe introuvable.");
+    const enrollments = await this.prisma.enrollment.findMany({ where: { classId, status: "ACTIVE" }, include: { student: { select: { matricule: true, firstName: true, lastName: true, gender: true, birthDate: true, phone: true } } }, orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }], take: 2000 });
+    return { schoolClass: { id: schoolClass.id, name: schoolClass.name, level: schoolClass.level, series: schoolClass.series, academicYear: schoolClass.academicYear.name }, students: enrollments.map(e => e.student) };
+  }
+
+  async listCashRegister(from?: string, to?: string) {
+    const dateFilter = from || to ? { gte: from ? new Date(from) : undefined, lte: to ? new Date(to + "T23:59:59.999Z") : undefined } : undefined;
+    const [payments, movements] = await Promise.all([
+      this.prisma.studentPayment.findMany({ where: dateFilter ? { paidAt: dateFilter } : undefined, include: { student: { select: { matricule: true, firstName: true, lastName: true } }, fee: { select: { label: true, schoolClass: { select: { name: true } } } } }, orderBy: { paidAt: "desc" }, take: 2000 }),
+      this.prisma.cashMovement.findMany({ where: dateFilter ? { occurredAt: dateFilter } : undefined, include: { createdBy: { select: { firstName: true, lastName: true } } }, orderBy: { occurredAt: "desc" }, take: 2000 })
+    ]);
+    const entries = [
+      ...payments.map(p => ({ id: p.id, date: p.paidAt, direction: "IN", category: "Paiement scolaire", description: p.student.lastName + " " + p.student.firstName + " · " + p.fee.label + " · " + p.fee.schoolClass.name, amount: Number(p.amount), method: p.method, reference: p.receiptNumber, source: "PAIEMENT" })),
+      ...movements.map(m => ({ id: m.id, date: m.occurredAt, direction: m.direction, category: m.category, description: m.description, amount: Number(m.amount), method: m.method, reference: m.reference, source: "CAISSE", createdBy: m.createdBy.firstName + " " + m.createdBy.lastName }))
+    ].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    const totalIn = entries.filter(e => e.direction === "IN").reduce((s,e) => s + e.amount, 0);
+    const totalOut = entries.filter(e => e.direction === "OUT").reduce((s,e) => s + e.amount, 0);
+    return { entries, totalIn, totalOut, balance: totalIn - totalOut };
+  }
+
+  async createCashMovement(dto: { direction: "IN" | "OUT"; category: string; description: string; amount: number; method: string; reference?: string; occurredAt?: string }, userId: string) {
+    if (!dto.category?.trim() || !dto.description?.trim() || !dto.method?.trim() || !Number.isFinite(dto.amount) || dto.amount <= 0) throw new BadRequestException("Renseignez une catégorie, un motif, un mode de paiement et un montant positif.");
+    if (!["IN", "OUT"].includes(dto.direction)) throw new BadRequestException("Type de mouvement invalide.");
+    return this.prisma.cashMovement.create({ data: { direction: dto.direction, category: dto.category.trim(), description: dto.description.trim(), amount: new Prisma.Decimal(dto.amount), method: dto.method.trim(), reference: dto.reference?.trim() || null, occurredAt: dto.occurredAt ? new Date(dto.occurredAt) : new Date(), createdById: userId } });
+  }
+
   async listUnlinkedStudentAccounts() {
     return this.prisma.user.findMany({
       where: { role: "ELEVE", status: "ACTIVE", studentProfile: null },
