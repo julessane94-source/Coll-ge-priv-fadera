@@ -20,6 +20,7 @@ export default function StudentsPage() {
   const [accounts, setAccounts] = useState<StudentAccount[]>([]);
   const [selectedAccounts, setSelectedAccounts] = useState<Record<string,string>>({});
   const [linkingId, setLinkingId] = useState("");
+  const [accountCredentials, setAccountCredentials] = useState("");
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -69,6 +70,19 @@ export default function StudentsPage() {
     } finally { setLinkingId(""); }
   }
 
+  async function createStudentAccount(student: Student) {
+    if (!confirm(`Créer un accès élève pour ${student.firstName} ${student.lastName} ?`)) return;
+    setLinkingId(student.id); setError(""); setAccountCredentials("");
+    try {
+      const response = await fetch(`${API_URL}/students/${student.id}/account`, { method: "POST", credentials: "include" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Création du compte impossible.");
+      setAccountCredentials(`Identifiant : ${data.matricule} · Mot de passe provisoire à communiquer directement : ${data.temporaryPassword}. L’élève devra le changer à sa première connexion.`);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Une erreur est survenue."); }
+    finally { setLinkingId(""); }
+  }
+
   async function createStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true); setError("");
@@ -105,6 +119,7 @@ export default function StudentsPage() {
           <button onClick={() => setShowForm(!showForm)} style={{ border: 0, borderRadius: 8, padding: "11px 16px", background: "#12345b", color: "white", fontWeight: 700, cursor: "pointer" }}>{showForm ? "Fermer" : "+ Nouvel élève"}</button>
         </div>
         {error && <div role="alert" style={{ marginTop: 18, background: "#fef3f2", color: "#b42318", border: "1px solid #fecdca", padding: 12, borderRadius: 8, fontSize: 14 }}>{error}</div>}
+        {accountCredentials && <div role="status" style={{ marginTop: 12, background: "#fffaeb", color: "#854a0e", padding: 13, borderRadius: 8, overflowWrap: "anywhere" }}><strong>Identifiant à transmettre en privé :</strong> {accountCredentials}</div>}
         {showForm && <form onSubmit={createStudent} style={{ marginTop: 22, padding: 20, background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
           <h2 style={{ color: "#12345b", fontSize: 18, margin: "0 0 16px" }}>Créer un dossier élève</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 13 }}>
@@ -138,11 +153,12 @@ export default function StudentsPage() {
                 <td style={{ padding: 13 }}>{enrollment?.academicYear.name ?? "—"}</td>
                 <td style={{ padding: 13 }}>{student.phone || "—"}</td>
                 <td style={{ padding: 13, minWidth: 230 }}>
-                  {student.userId ? <span style={{ color: "#16803c", fontWeight: 700, fontSize: 12 }}>Compte associé</span> : <div style={{ display: "flex", gap: 6 }}>
+                  {student.userId ? <span style={{ color: "#16803c", fontWeight: 700, fontSize: 12 }}>Compte associé · {student.matricule}</span> : <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     <select aria-label={`Compte à associer à ${student.firstName} ${student.lastName}`} value={selectedAccounts[student.id] || ""} onChange={e => setSelectedAccounts(current => ({ ...current, [student.id]: e.target.value }))} style={{ minWidth: 0, maxWidth: 180, border: "1px solid #d0d5dd", borderRadius: 7, padding: 7, background: "white", color: "#344054" }}>
                       <option value="">Choisir un compte</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.lastName} {account.firstName} · {account.email}</option>)}
                     </select>
                     <button type="button" disabled={!selectedAccounts[student.id] || linkingId === student.id} onClick={() => linkAccount(student.id)} style={{ border: 0, borderRadius: 7, padding: "7px 9px", background: "#56358e", color: "white", fontWeight: 700 }}>{linkingId === student.id ? "…" : "Lier"}</button>
+                    <button type="button" disabled={linkingId === student.id} onClick={() => createStudentAccount(student)} style={{ border: "1px solid #12345b", borderRadius: 7, padding: "7px 9px", background: "white", color: "#12345b", fontWeight: 700 }}>{linkingId === student.id ? "…" : "Créer accès matricule"}</button>
                   </div>}
                 </td>
               </tr>;
