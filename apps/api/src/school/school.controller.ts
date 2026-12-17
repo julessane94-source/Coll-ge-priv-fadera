@@ -61,6 +61,10 @@ export class SchoolController {
     return this.school.listStudents(q, classId);
   }
 
+  @Get("classes/:id/roster")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT", "SURVEILLANT_GENERAL", "RESPONSABLE_PEDAGOGIQUE")
+  getClassRoster(@Param("id") id: string) { return this.school.getClassRoster(id); }
+
   @Get("students/:id")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT", "SURVEILLANT_GENERAL", "RESPONSABLE_PEDAGOGIQUE")
   getStudent(@Param("id") id: string) {
@@ -180,6 +184,14 @@ export class SchoolController {
   listFinance(@Query("classId") classId?: string) {
     return this.school.listFinance(classId);
   }
+
+  @Get("finance/cash-register")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "FINANCIER")
+  listCashRegister(@Query("from") from?: string, @Query("to") to?: string) { return this.school.listCashRegister(from, to); }
+
+  @Post("finance/cash-register")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "FINANCIER")
+  createCashMovement(@Body() body: { direction: "IN" | "OUT"; category: string; description: string; amount: number; method: string; reference?: string; occurredAt?: string }, @CurrentUser() user: AuthenticatedUser) { return this.school.createCashMovement(body, user.id); }
 
   @Post("finance/fees")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "FINANCIER")
