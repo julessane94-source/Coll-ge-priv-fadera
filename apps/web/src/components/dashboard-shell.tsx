@@ -20,6 +20,7 @@ const direction = [
     { label: "Parents & responsables", href: "/dashboard/guardians", icon: "♡" },
     { label: "Finances", href: "/dashboard/finance", icon: "₣" },
     { label: "Personnel", href: "/dashboard/teachers", icon: "♙" },
+    { label: "Comptes personnel", href: "/dashboard/accounts", icon: "⌑" },
     { label: "Affectations", href: "/dashboard/assignments", icon: "⌘" }
   ]}
 ];
@@ -43,6 +44,7 @@ const teacher = [
 ];
 const parent = [{ title: "ESPACE FAMILLE", items: [{ label: "Suivi de mes enfants", href: "/dashboard/parent-space", icon: "♡" }] }];
 const student = [{ title: "MON ESPACE", items: [{ label: "Mes résultats et présences", href: "/dashboard/student-space", icon: "✎" }] }];
+const financier = [{ title: "CAISSE & SCOLARITÉ", items: common.concat([{ label: "Situation financière", href: "/dashboard/finance", icon: "₣" }]) }];
 const staff = [
   { title: "MON ESPACE", items: common.concat([
     { label: "Mon espace de travail", href: "/dashboard/workspace", icon: "▦" }
@@ -70,10 +72,17 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     if (user?.role === "ENSEIGNANT") return teacher;
     if (user?.role === "PARENT") return parent;
     if (user?.role === "ELEVE") return student;
-    if (user && ["SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE"].includes(user.role)) return [{ title: "VIE SCOLAIRE", items: common.concat([
+    if (user?.role === "FINANCIER") return financier;
+  if (user && ["SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE"].includes(user.role)) return [{ title: "VIE SCOLAIRE", items: common.concat([
+      ...(user.role === "SURVEILLANT_GENERAL" ? [
+        { label: "Emploi du temps", href: "/dashboard/timetable", icon: "◷" },
+        { label: "Élèves & inscriptions", href: "/dashboard/students", icon: "♧" },
+        { label: "Classes", href: "/dashboard/classes", icon: "▦" },
+        { label: "Bulletins / relevés", href: "/dashboard/bulletins", icon: "▤" }
+      ] : []),
       { label: "Appel & présences", href: "/dashboard/attendance", icon: "✓" },
       { label: "Mon espace de travail", href: "/dashboard/workspace", icon: "▦" }
-    ]) }];
+  ]) }];
     if (user && ["SURVEILLANT_GENERAL","FINANCIER","SECRETARIAT","RESPONSABLE_PEDAGOGIQUE","BIBLIOTHECAIRE"].includes(user.role)) return staff;
     return direction;
   }, [user]);
