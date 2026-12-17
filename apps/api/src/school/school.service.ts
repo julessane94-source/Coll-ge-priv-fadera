@@ -192,7 +192,7 @@ export class SchoolService {
     if (schoolClass.academicYearId !== year.id || year.isClosed) throw new BadRequestException("Choisissez une classe de l'année scolaire ouverte correspondante.");
     const subject = dto.subject.trim();
     if (!subject) throw new BadRequestException("La matière est obligatoire.");
-    let assignment = null;
+    let assignment: { id: string; subject: string; teacherProfileId: string } | null = null;
     if (dto.teacherAssignmentId) {
       assignment = await this.prisma.teacherAssignment.findFirst({
         where: { id: dto.teacherAssignmentId, classId: dto.classId, academicYearId: dto.academicYearId, status: "ACTIVE" },
@@ -500,7 +500,33 @@ export class SchoolService {
   async getParentPortal(userId: string) {
     const guardian = await this.prisma.guardian.findUnique({
       where: { userId },
-      include: { students: { include: { student: { include: { enrollments: { where: { status: "ACTIVE" }, include: { academicYear: true, schoolClass: { include: { timetable: { include: { teacherAssignment: { include: { teacherProfile: { select: { firstName: true, lastName: true } } } } } }, fees: { select: { id: true, label: true, amount: true, dueDate: true, academicYearId: true } } } } }, payments: { include: { fee: { include: { academicYear: true } } }, orderBy: { paidAt: "desc" } }, grades: { orderBy: { recordedAt: "desc" } }, attendance: { orderBy: { date: "desc" }, take: 100 } } } } } }
+      include: {
+        students: {
+          include: {
+            student: {
+              include: {
+                enrollments: {
+                  where: { status: "ACTIVE" },
+                  include: {
+                    academicYear: true,
+                    schoolClass: {
+                      include: {
+                        timetable: {
+                          include: { teacherAssignment: { include: { teacherProfile: { select: { firstName: true, lastName: true } } } } }
+                        },
+                        fees: { select: { id: true, label: true, amount: true, dueDate: true, academicYearId: true } }
+                      }
+                    }
+                  }
+                },
+                payments: { include: { fee: { include: { academicYear: true } } }, orderBy: { paidAt: "desc" } },
+                grades: { orderBy: { recordedAt: "desc" } },
+                attendance: { orderBy: { date: "desc" }, take: 100 }
+              }
+            }
+          }
+        }
+      }
     });
     if (!guardian) throw new NotFoundException("Profil parent introuvable.");
     return { parent: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, children: guardian.students.map(link => ({ relation: link.relation, student: { id: link.student.id, matricule: link.student.matricule, firstName: link.student.firstName, lastName: link.student.lastName, enrollments: link.student.enrollments, payments: link.student.payments, grades: link.student.grades, attendance: link.student.attendance } })) };
