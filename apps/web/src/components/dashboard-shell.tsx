@@ -12,6 +12,7 @@ const direction = [
   { title: "PILOTAGE", items: common.concat([
     { label: "Élèves & inscriptions", href: "/dashboard/students", icon: "♧" },
     { label: "Classes", href: "/dashboard/classes", icon: "▦" },
+    { label: "Appel & présences", href: "/dashboard/attendance", icon: "✓" },
     { label: "Progression scolaire", href: "/dashboard/progression", icon: "↗" },
     { label: "Années scolaires", href: "/dashboard/academic-years", icon: "◷" }
   ])},
@@ -25,6 +26,7 @@ const direction = [
 const superAdmin = [
   { title: "GOUVERNANCE", items: common.concat([
     { label: "Vue Direction", href: "/dashboard/direction", icon: "▣" },
+    { label: "Appel & présences", href: "/dashboard/attendance", icon: "✓" },
     { label: "Comptes & rôles", href: "/dashboard/teachers", icon: "♙" }
   ])},
   { title: "CONFIGURATION", items: [
@@ -35,6 +37,7 @@ const superAdmin = [
 const teacher = [
   { title: "MON ESPACE", items: [
     { label: "Mes classes et matières", href: "/dashboard/teacher-space", icon: "▦" },
+    { label: "Appel & présences", href: "/dashboard/attendance", icon: "✓" },
     { label: "Mes évaluations", href: "/dashboard/progression", icon: "✎" }
   ]}
 ];
@@ -67,6 +70,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     if (user?.role === "ENSEIGNANT") return teacher;
     if (user?.role === "PARENT") return parent;
     if (user?.role === "ELEVE") return student;
+    if (user && ["SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE"].includes(user.role)) return [{ title: "VIE SCOLAIRE", items: common.concat([
+      { label: "Appel & présences", href: "/dashboard/attendance", icon: "✓" },
+      { label: "Mon espace de travail", href: "/dashboard/workspace", icon: "▦" }
+    ]) }];
     if (user && ["SURVEILLANT_GENERAL","FINANCIER","SECRETARIAT","RESPONSABLE_PEDAGOGIQUE","BIBLIOTHECAIRE"].includes(user.role)) return staff;
     return direction;
   }, [user]);
