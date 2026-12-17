@@ -37,9 +37,10 @@ const superAdmin = [
 ];
 const teacher = [
   { title: "MON ESPACE", items: [
+    { label: "Tableau de bord", href: "/dashboard/teacher-home", icon: "⌂" },
     { label: "Mes classes et matières", href: "/dashboard/teacher-space", icon: "▦" },
-    { label: "Appel & présences", href: "/dashboard/attendance", icon: "✓" },
-    { label: "Mes évaluations", href: "/dashboard/progression", icon: "✎" }
+    { label: "Mes évaluations", href: "/dashboard/teacher-evaluations", icon: "✎" },
+    { label: "Appel & présences", href: "/dashboard/attendance", icon: "✓" }
   ]}
 ];
 const parent = [{ title: "ESPACE FAMILLE", items: [{ label: "Suivi de mes enfants", href: "/dashboard/parent-space", icon: "♡" }] }];
