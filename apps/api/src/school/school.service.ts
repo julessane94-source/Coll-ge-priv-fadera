@@ -25,6 +25,43 @@ import { CreateTimetableEntryDto } from "./dto/timetable.dto";
 export class SchoolService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async getSchoolOverview() {
+    const year = await this.prisma.academicYear.findFirst({ where: { isCurrent: true }, select: { id: true, name: true, startsAt: true, endsAt: true, isClosed: true } });
+    if (!year) return { academicYear: null, students: 0, classes: 0, teachers: 0, pendingEnrollments: 0, attendance: {}, paymentsToday: { count: 0, amount: 0 }, classesMissingRollCall: [], classesMissingTimetable: [] };
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const [students, classes, teachers, pendingEnrollments, attendance, paymentsToday] = await Promise.all([
+      this.prisma.student.count({ where: { status: "ACTIVE", enrollments: { some: { academicYearId: year.id, status: "ACTIVE" } } } }),
+      this.prisma.schoolClass.findMany({
+        where: { academicYearId: year.id },
+        select: {
+          id: true, name: true,
+          _count: { select: { enrollments: { where: { status: "ACTIVE" } } } },
+          attendance: { where: { date: today, academicYearId: year.id }, select: { id: true }, take: 1 },
+          timetable: { where: { academicYearId: year.id }, select: { id: true }, take: 1 }
+        },
+        orderBy: { name: "asc" }
+      }),
+      this.prisma.teacherProfile.count({ where: { status: "ACTIVE", assignments: { some: { academicYearId: year.id, status: "ACTIVE" } } } }),
+      this.prisma.enrollment.count({ where: { academicYearId: year.id, status: "PENDING" } }),
+      this.prisma.attendanceRecord.groupBy({ by: ["status"], where: { academicYearId: year.id, date: today }, _count: { _all: true } }),
+      this.prisma.studentPayment.aggregate({ where: { paidAt: { gte: today, lt: tomorrow }, fee: { academicYearId: year.id } }, _count: { _all: true }, _sum: { amount: true } })
+    ]);
+    return {
+      academicYear: year,
+      students,
+      classes: classes.length,
+      teachers,
+      pendingEnrollments,
+      attendance: Object.fromEntries(attendance.map(row => [row.status, row._count._all])),
+      paymentsToday: { count: paymentsToday._count._all, amount: Number(paymentsToday._sum.amount ?? 0) },
+      classesMissingRollCall: classes.filter(c => c._count.enrollments > 0 && c.attendance.length === 0).map(c => c.name),
+      classesMissingTimetable: classes.filter(c => c._count.enrollments > 0 && c.timetable.length === 0).map(c => c.name)
+    };
+  }
+
   listStudents(q?: string, classId?: string) {
     const search = q?.trim();
     return this.prisma.student.findMany({
