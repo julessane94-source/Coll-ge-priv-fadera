@@ -62,7 +62,7 @@ async function bootstrap() {
       try {
         normalizedOrigin = new URL(origin).origin;
       } catch {
-        callback(new Error("Origine CORS invalide."));
+        callback(null, false);
         return;
       }
 
@@ -71,9 +71,41 @@ async function bootstrap() {
         return;
       }
 
-      callback(new Error(`Origine CORS non autorisée : ${normalizedOrigin}`));
+      callback(null, false);
     },
     credentials: true
+  });
+  const stateChangingMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+  app.use((request, response, next) => {
+    if (!stateChangingMethods.has(request.method)) {
+      next();
+      return;
+    }
+
+    const hasSessionCookie = Boolean(request.cookies?.fode_session);
+    const origin = request.get("origin");
+    if (!origin) {
+      if (hasSessionCookie) {
+        response.status(403).json({ error: "Origine requise pour cette action." });
+        return;
+      }
+      next();
+      return;
+    }
+
+    let normalizedOrigin: string;
+    try {
+      normalizedOrigin = new URL(origin).origin;
+    } catch {
+      response.status(403).json({ error: "Origine non autorisée." });
+      return;
+    }
+
+    if (!allowedWebOrigins.has(normalizedOrigin)) {
+      response.status(403).json({ error: "Origine non autorisée." });
+      return;
+    }
+    next();
   });
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,
@@ -85,3 +117,4 @@ async function bootstrap() {
 }
 
 bootstrap();
+
