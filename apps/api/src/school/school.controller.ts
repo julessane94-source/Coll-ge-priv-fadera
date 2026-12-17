@@ -15,6 +15,7 @@ import { CreateStaffDto } from "./dto/create-staff.dto";
 import { UpdateStaffDto } from "./dto/update-staff.dto";
 import { CreateSchoolFeeDto } from "./dto/create-school-fee.dto";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
+import { AttendanceRosterQueryDto, BulkAttendanceDto, RecordAttendanceDto } from "./dto/bulk-attendance.dto";
 import { SchoolService } from "./school.service";
 import { CurrentUser, AuthenticatedUser } from "../auth/current-user.decorator";
 
@@ -180,9 +181,21 @@ export class SchoolController {
     return this.school.listAttendance(classId, date, studentId, user.role === "ENSEIGNANT" ? user.id : undefined);
   }
 
+  @Get("attendance/roster")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT")
+  attendanceRoster(@Query() query: AttendanceRosterQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.school.getAttendanceRoster(query.classId, query.academicYearId, query.date, user.role === "ENSEIGNANT" ? user.id : undefined);
+  }
+
+  @Post("attendance/bulk")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT")
+  recordAttendanceBulk(@Body() dto: BulkAttendanceDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.school.recordAttendanceBulk(dto, user.role === "ENSEIGNANT" ? user.id : undefined);
+  }
+
   @Post("attendance")
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT")
-  recordAttendance(@Body() dto: { studentId: string; classId: string; academicYearId: string; date: string; status: string; reason?: string }, @CurrentUser() user: AuthenticatedUser) {
+  recordAttendance(@Body() dto: RecordAttendanceDto, @CurrentUser() user: AuthenticatedUser) {
     return this.school.recordAttendance(dto, user.role === "ENSEIGNANT" ? user.id : undefined);
   }
 
