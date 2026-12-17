@@ -94,7 +94,7 @@ export default function AcademicYearsPage() {
         {[
           { label: "Années enregistrées", value: years.length, note: "Historique scolaire" },
           { label: "Année en cours", value: currentYear?.name || "Non définie", note: currentYear ? "Période active" : "À configurer" },
-          { label: "Inscriptions en cours", value: currentYear?._count?.enrollments ?? 0, note: currentYear?._count?.classes + " classe(s)" }
+          { label: "Inscriptions en cours", value: currentYear?._count?.enrollments ?? 0, note: (currentYear?._count?.classes ?? 0) + " classe(s)" }
         ].map(card => <article key={card.label} style={{ padding: 18, border: "1px solid #ebe7f1", borderRadius: 15, background: "white" }}><div style={{ color: "#766d85", fontSize: 12, fontWeight: 700 }}>{card.label}</div><div style={{ marginTop: 8, color: "#31234c", fontSize: 24, fontWeight: 850 }}>{card.value}</div><div style={{ marginTop: 4, color: "#92909a", fontSize: 12 }}>{card.note}</div></article>)}
       </section>
 
