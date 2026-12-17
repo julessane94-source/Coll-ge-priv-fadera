@@ -79,12 +79,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     if (user?.role === "FINANCIER") return financier;
   if (user?.role === "SURVEILLANT_GENERAL") return [{ title: "VIE SCOLAIRE", items: [
       { label: "Tableau de bord", href: "/dashboard/workspace", icon: "⌂" },
-      ...(
-        { label: "Emploi du temps", href: "/dashboard/timetable", icon: "◷" },
-        { label: "Élèves & inscriptions", href: "/dashboard/students", icon: "♧" },
-        { label: "Classes", href: "/dashboard/classes", icon: "▦" },
-        { label: "Bulletins / relevés", href: "/dashboard/bulletins", icon: "▤" }
-      ),
+      { label: "Emploi du temps", href: "/dashboard/timetable", icon: "◷" },
+      { label: "Élèves & inscriptions", href: "/dashboard/students", icon: "♧" },
+      { label: "Classes", href: "/dashboard/classes", icon: "▦" },
       { label: "Appel & présences", href: "/dashboard/attendance", icon: "✓" },
       { label: "Bulletins / relevés", href: "/dashboard/bulletins", icon: "▤" }
   ] }];
