@@ -21,6 +21,8 @@ jobs:
       - name: Generate Prisma Client
         run: npm run db:generate
       - name: Validate Prisma schema
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/fode_fadera?schema=public
         run: npm run db:validate
       - name: Build applications
         run: npm run build
