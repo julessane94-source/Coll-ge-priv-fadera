@@ -6,8 +6,9 @@ services:
     region: frankfurt
     branch: main
     autoDeploy: false
-    buildCommand: npm install && npm run db:generate && npm run db:migrate:deploy && cd apps/api && npx nest build
-    startCommand: cd apps/api && node dist/main.js
+    healthCheckPath: /api/health
+    buildCommand: npm install && npm run db:generate && npm run build -w @fode-fadera/api
+    startCommand: npm run db:migrate:deploy && npm run start -w @fode-fadera/api
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -15,3 +16,6 @@ services:
           property: connectionString
       - key: AUTH_JWT_SECRET
         generateValue: true
+      - key: WEB_ORIGIN
+        sync: false
+
