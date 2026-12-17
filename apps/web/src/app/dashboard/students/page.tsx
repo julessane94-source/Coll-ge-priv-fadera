@@ -11,16 +11,12 @@ type Student = {
   enrollments?: Array<{ schoolClass: { name: string; level: string }; academicYear: { name: string } }>;
 };
 type SchoolClass = { id: string; name: string; level: string; series?: string | null };
-type StudentAccount = { id: string; email: string; firstName: string; lastName: string };
 
 export default function StudentsPage() {
   const router = useRouter();
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
-  const [accounts, setAccounts] = useState<StudentAccount[]>([]);
-  const [selectedAccounts, setSelectedAccounts] = useState<Record<string,string>>({});
-  const [linkingId, setLinkingId] = useState("");
-  const [accountCredentials, setAccountCredentials] = useState("");
+  const [studentCredentials, setStudentCredentials] = useState("");
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -37,58 +33,23 @@ export default function StudentsPage() {
     setLoading(true);
     setError("");
     try {
-      const [studentResponse, classResponse, accountResponse, sessionResponse] = await Promise.all([
+      const [studentResponse, classResponse, sessionResponse] = await Promise.all([
         fetch(`${API_URL}/students?q=${encodeURIComponent(query)}&classId=${encodeURIComponent(classId)}`, { credentials: "include" }),
         fetch(`${API_URL}/classes`, { credentials: "include" }),
-        fetch(`${API_URL}/students/available-accounts`, { credentials: "include" }),
         fetch(`${API_URL}/auth/me`, { credentials: "include" })
       ]);
       if (studentResponse.status === 401 || classResponse.status === 401 || sessionResponse.status === 401) { router.replace("/login"); return; }
       if (!studentResponse.ok || !classResponse.ok) throw new Error("Impossible de charger les données scolaires.");
       const [studentData, classData, sessionData] = await Promise.all([studentResponse.json(), classResponse.json(), sessionResponse.json()]);
-      const accountData = accountResponse.ok ? await accountResponse.json() : [];
       setCanEdit(["PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT"].includes(sessionData.user?.role));
       setStudents(studentData);
       setClasses(classData);
-      setAccounts(accountData);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Une erreur est survenue.");
     } finally { setLoading(false); }
   }
 
   useEffect(() => { load(); }, [query, classId]);
-
-  async function linkAccount(studentId: string) {
-    const userId = selectedAccounts[studentId];
-    if (!userId) return;
-    setLinkingId(studentId); setError("");
-    try {
-      const response = await fetch(`${API_URL}/students/${studentId}/account`, {
-        method: "PATCH", credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "Association du compte impossible.");
-      setSelectedAccounts(current => ({ ...current, [studentId]: "" }));
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Une erreur est survenue.");
-    } finally { setLinkingId(""); }
-  }
-
-  async function createStudentAccount(student: Student) {
-    if (!confirm(`Créer un accès élève pour ${student.firstName} ${student.lastName} ?`)) return;
-    setLinkingId(student.id); setError(""); setAccountCredentials("");
-    try {
-      const response = await fetch(`${API_URL}/students/${student.id}/account`, { method: "POST", credentials: "include" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "Création du compte impossible.");
-      setAccountCredentials(`Identifiant : ${data.matricule} · Mot de passe provisoire à communiquer directement : ${data.temporaryPassword}. L’élève devra le changer à sa première connexion.`);
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Une erreur est survenue."); }
-    finally { setLinkingId(""); }
-  }
 
   async function saveStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -121,6 +82,7 @@ export default function StudentsPage() {
       if (response.status === 401) { router.replace("/login"); return; }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "La création de l'élève a échoué.");
+      if (data.studentAccount?.temporaryPassword) setStudentCredentials(`Matricule : ${data.studentAccount.matricule} · Mot de passe provisoire : ${data.studentAccount.temporaryPassword}. À remettre en privé à l’élève, qui devra le changer à sa première connexion.`);
       setForm({ firstName: "", lastName: "", birthDate: "", birthPlace: "", gender: "", phone: "", address: "", classId: "", guardianFirstName: "", guardianLastName: "", guardianPhone: "", guardianRelation: "Père" });
       setShowForm(false);
       await load();
@@ -162,7 +124,7 @@ export default function StudentsPage() {
           <button onClick={() => setShowForm(!showForm)} style={{ border: 0, borderRadius: 8, padding: "11px 16px", background: "#12345b", color: "white", fontWeight: 700, cursor: "pointer" }}>{showForm ? "Fermer" : "+ Nouvel élève"}</button>
         </div>
         {error && <div role="alert" style={{ marginTop: 18, background: "#fef3f2", color: "#b42318", border: "1px solid #fecdca", padding: 12, borderRadius: 8, fontSize: 14 }}>{error}</div>}
-        {accountCredentials && <div role="status" style={{ marginTop: 12, background: "#fffaeb", color: "#854a0e", padding: 13, borderRadius: 8, overflowWrap: "anywhere" }}><strong>Identifiant à transmettre en privé :</strong> {accountCredentials}</div>}
+        {studentCredentials && <div role="status" style={{ marginTop: 12, background: "#fffaeb", color: "#854a0e", padding: 13, borderRadius: 8, overflowWrap: "anywhere" }}><strong>Accès élève créé automatiquement :</strong> {studentCredentials}</div>}
         {editingStudent && <form onSubmit={saveStudent} style={{ marginTop: 18, padding: 20, background: "white", border: "1px solid #d9d0e8", borderRadius: 12 }}>
           <h2 style={{ color: "#12345b", fontSize: 18, margin: "0 0 14px" }}>Modifier le dossier de {editingStudent.firstName} {editingStudent.lastName}</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 13 }}>
@@ -194,7 +156,7 @@ export default function StudentsPage() {
         <div style={{ color: "#667085", fontSize: 13, marginBottom: 10 }}>{countLabel}</div>
         <div style={{display:"flex",gap:10,flexWrap:"wrap",margin:"16px 0"}}><button type="button" disabled={!classId||exporting} onClick={()=>exportClassRoster("pdf")} style={{padding:"10px 14px",background:"#12345b",color:"white",border:0,borderRadius:8,fontWeight:700}}>Télécharger PDF</button><button type="button" disabled={!classId||exporting} onClick={()=>exportClassRoster("xls")} style={{padding:"10px 14px",background:"#167647",color:"white",border:0,borderRadius:8,fontWeight:700}}>Télécharger Excel</button></div><div style={{ overflowX: "auto", background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650 }}>
-            <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: "#475467", fontSize: 12 }}><th style={{ padding: 13 }}>MATRICULE</th><th style={{ padding: 13 }}>ÉLÈVE</th><th style={{ padding: 13 }}>CLASSE ACTUELLE</th><th style={{ padding: 13 }}>ANNÉE</th><th style={{ padding: 13 }}>TÉLÉPHONE</th><th style={{ padding: 13 }}>COMPTE ÉLÈVE</th><th style={{ padding: 13 }}>ACTIONS</th></tr></thead>
+            <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: "#475467", fontSize: 12 }}><th style={{ padding: 13 }}>MATRICULE</th><th style={{ padding: 13 }}>ÉLÈVE</th><th style={{ padding: 13 }}>CLASSE ACTUELLE</th><th style={{ padding: 13 }}>ANNÉE</th><th style={{ padding: 13 }}>TÉLÉPHONE</th><th style={{ padding: 13 }}>ACCÈS ÉLÈVE</th><th style={{ padding: 13 }}>ACTIONS</th></tr></thead>
             <tbody>{loading ? <tr><td colSpan={7} style={{ padding: 24, textAlign: "center", color: "#667085" }}>Chargement des dossiers...</td></tr> : students.length === 0 ? <tr><td colSpan={7} style={{ padding: 28, textAlign: "center", color: "#667085" }}>Aucun élève trouvé. Vous pouvez créer le premier dossier.</td></tr> : students.map(student => {
               const enrollment = student.enrollments?.[0];
               return <tr key={student.id} style={{ borderTop: "1px solid #eef2f6", color: "#344054", fontSize: 14 }}>
@@ -203,15 +165,7 @@ export default function StudentsPage() {
                 <td style={{ padding: 13 }}>{enrollment?.schoolClass.name ?? "Non inscrit"}</td>
                 <td style={{ padding: 13 }}>{enrollment?.academicYear.name ?? "—"}</td>
                 <td style={{ padding: 13 }}>{student.phone || "—"}</td>
-                <td style={{ padding: 13, minWidth: 230 }}>
-                  {student.userId ? <span style={{ color: "#16803c", fontWeight: 700, fontSize: 12 }}>Compte associé · {student.matricule}</span> : <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    <select aria-label={`Compte à associer à ${student.firstName} ${student.lastName}`} value={selectedAccounts[student.id] || ""} onChange={e => setSelectedAccounts(current => ({ ...current, [student.id]: e.target.value }))} style={{ minWidth: 0, maxWidth: 180, border: "1px solid #d0d5dd", borderRadius: 7, padding: 7, background: "white", color: "#344054" }}>
-                      <option value="">Choisir un compte</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.lastName} {account.firstName} · {account.email}</option>)}
-                    </select>
-                    <button type="button" disabled={!selectedAccounts[student.id] || linkingId === student.id} onClick={() => linkAccount(student.id)} style={{ border: 0, borderRadius: 7, padding: "7px 9px", background: "#56358e", color: "white", fontWeight: 700 }}>{linkingId === student.id ? "…" : "Lier"}</button>
-                    <button type="button" disabled={linkingId === student.id} onClick={() => createStudentAccount(student)} style={{ border: "1px solid #12345b", borderRadius: 7, padding: "7px 9px", background: "white", color: "#12345b", fontWeight: 700 }}>{linkingId === student.id ? "…" : "Créer accès matricule"}</button>
-                  </div>}
-                </td>
+                <td style={{ padding: 13, color: "#16803c", fontWeight: 700, fontSize: 12 }}>{student.userId ? "Compte actif · matricule" : "Compte à vérifier"}</td>
                 <td style={{ padding: 13 }}>{canEdit ? <button type="button" onClick={() => { setEditingStudent(student); setEditForm({ firstName: student.firstName, lastName: student.lastName, birthDate: student.birthDate?.slice(0, 10) || "", birthPlace: student.birthPlace || "", gender: student.gender || "", phone: student.phone || "", address: student.address || "" }); }} style={{ border: "1px solid #d9d0e8", borderRadius: 7, padding: "8px 10px", background: "#faf8ff", color: "#49356b", fontWeight: 700, whiteSpace: "nowrap" }}>Modifier le dossier</button> : <span style={{ color: "#98a2b3", fontSize: 12 }}>Consultation</span>}</td>
               </tr>;
             })}</tbody>
