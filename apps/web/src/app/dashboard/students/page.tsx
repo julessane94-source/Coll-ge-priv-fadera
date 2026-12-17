@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 type Student = {
   id: string; matricule: string; firstName: string; lastName: string;
-  birthDate?: string | null; phone?: string | null; userId?: string | null;
+  birthDate?: string | null; birthPlace?: string | null; gender?: string | null; address?: string | null; phone?: string | null; userId?: string | null;
   enrollments?: Array<{ schoolClass: { name: string; level: string }; academicYear: { name: string } }>;
 };
 type SchoolClass = { id: string; name: string; level: string; series?: string | null };
@@ -27,20 +27,26 @@ export default function StudentsPage() {
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [canEdit, setCanEdit] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [editForm, setEditForm] = useState({ firstName: "", lastName: "", birthDate: "", birthPlace: "", gender: "", phone: "", address: "" });
   const [form, setForm] = useState({ firstName: "", lastName: "", birthDate: "", birthPlace: "", gender: "", phone: "", address: "", classId: "", guardianFirstName: "", guardianLastName: "", guardianPhone: "", guardianRelation: "Père" });
 
   async function load() {
     setLoading(true);
     setError("");
     try {
-      const [studentResponse, classResponse] = await Promise.all([
+      const [studentResponse, classResponse, accountResponse, sessionResponse] = await Promise.all([
         fetch(`${API_URL}/students?q=${encodeURIComponent(query)}&classId=${encodeURIComponent(classId)}`, { credentials: "include" }),
         fetch(`${API_URL}/classes`, { credentials: "include" }),
-        fetch(`${API_URL}/students/available-accounts`, { credentials: "include" })
+        fetch(`${API_URL}/students/available-accounts`, { credentials: "include" }),
+        fetch(`${API_URL}/auth/me`, { credentials: "include" })
       ]);
-      if (studentResponse.status === 401 || classResponse.status === 401) { router.replace("/login"); return; }
+      if (studentResponse.status === 401 || classResponse.status === 401 || sessionResponse.status === 401) { router.replace("/login"); return; }
       if (!studentResponse.ok || !classResponse.ok) throw new Error("Impossible de charger les données scolaires.");
-      const [studentData, classData, accountData] = await Promise.all([studentResponse.json(), classResponse.json(), fetch(`${API_URL}/students/available-accounts`, { credentials: "include" }).then(r => r.ok ? r.json() : [])]);
+      const [studentData, classData, sessionData] = await Promise.all([studentResponse.json(), classResponse.json(), sessionResponse.json()]);
+      const accountData = accountResponse.ok ? await accountResponse.json() : [];
+      setCanEdit(["PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT"].includes(sessionData.user?.role));
       setStudents(studentData);
       setClasses(classData);
       setAccounts(accountData);
@@ -83,6 +89,25 @@ export default function StudentsPage() {
     finally { setLinkingId(""); }
   }
 
+  async function saveStudent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingStudent) return;
+    setSaving(true); setError("");
+    try {
+      const response = await fetch(`${API_URL}/students/${editingStudent.id}`, {
+        method: "PATCH", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...editForm, birthDate: editForm.birthDate || undefined, gender: editForm.gender || undefined })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) { router.replace("/login"); return; }
+      if (!response.ok) throw new Error(data.message || "La modification du dossier a échoué.");
+      setEditingStudent(null);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Une erreur est survenue."); }
+    finally { setSaving(false); }
+  }
+
   async function createStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true); setError("");
@@ -120,6 +145,14 @@ export default function StudentsPage() {
         </div>
         {error && <div role="alert" style={{ marginTop: 18, background: "#fef3f2", color: "#b42318", border: "1px solid #fecdca", padding: 12, borderRadius: 8, fontSize: 14 }}>{error}</div>}
         {accountCredentials && <div role="status" style={{ marginTop: 12, background: "#fffaeb", color: "#854a0e", padding: 13, borderRadius: 8, overflowWrap: "anywhere" }}><strong>Identifiant à transmettre en privé :</strong> {accountCredentials}</div>}
+        {editingStudent && <form onSubmit={saveStudent} style={{ marginTop: 18, padding: 20, background: "white", border: "1px solid #d9d0e8", borderRadius: 12 }}>
+          <h2 style={{ color: "#12345b", fontSize: 18, margin: "0 0 14px" }}>Modifier le dossier de {editingStudent.firstName} {editingStudent.lastName}</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 13 }}>
+            {([["firstName", "Prénom *"], ["lastName", "Nom *"], ["birthDate", "Date de naissance"], ["birthPlace", "Lieu de naissance"], ["phone", "Téléphone"], ["address", "Adresse"]] as const).map(([key, label]) => <label key={key} style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>{label}<input required={key === "firstName" || key === "lastName"} type={key === "birthDate" ? "date" : "text"} value={editForm[key]} onChange={e => setEditForm(value => ({ ...value, [key]: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", color: "#1d2939" }} /></label>)}
+            <label style={{ color: "#344054", fontSize: 13, fontWeight: 600 }}>Sexe<select value={editForm.gender} onChange={e => setEditForm(value => ({ ...value, gender: e.target.value }))} style={{ display: "block", width: "100%", marginTop: 6, height: 42, border: "1px solid #cbd5e1", borderRadius: 7, padding: "0 10px", background: "white" }}><option value="">Non précisé</option><option value="M">Masculin</option><option value="F">Féminin</option></select></label>
+          </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 16 }}><button type="button" onClick={() => setEditingStudent(null)} style={{ border: "1px solid #d0d5dd", borderRadius: 8, padding: "10px 14px", background: "white", color: "#344054" }}>Annuler</button><button disabled={saving} style={{ border: 0, borderRadius: 8, padding: "10px 16px", background: "#1d5fa7", color: "white", fontWeight: 700 }}>{saving ? "Enregistrement…" : "Enregistrer les modifications"}</button></div>
+        </form>}
         {showForm && <form onSubmit={createStudent} style={{ marginTop: 22, padding: 20, background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
           <h2 style={{ color: "#12345b", fontSize: 18, margin: "0 0 16px" }}>Créer un dossier élève</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 13 }}>
@@ -143,8 +176,8 @@ export default function StudentsPage() {
         <div style={{ color: "#667085", fontSize: 13, marginBottom: 10 }}>{countLabel}</div>
         <div style={{ overflowX: "auto", background: "white", border: "1px solid #e4eaf1", borderRadius: 12 }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 650 }}>
-            <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: "#475467", fontSize: 12 }}><th style={{ padding: 13 }}>MATRICULE</th><th style={{ padding: 13 }}>ÉLÈVE</th><th style={{ padding: 13 }}>CLASSE ACTUELLE</th><th style={{ padding: 13 }}>ANNÉE</th><th style={{ padding: 13 }}>TÉLÉPHONE</th><th style={{ padding: 13 }}>COMPTE ÉLÈVE</th></tr></thead>
-            <tbody>{loading ? <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: "#667085" }}>Chargement des dossiers...</td></tr> : students.length === 0 ? <tr><td colSpan={6} style={{ padding: 28, textAlign: "center", color: "#667085" }}>Aucun élève trouvé. Vous pouvez créer le premier dossier.</td></tr> : students.map(student => {
+            <thead><tr style={{ background: "#f8fafc", textAlign: "left", color: "#475467", fontSize: 12 }}><th style={{ padding: 13 }}>MATRICULE</th><th style={{ padding: 13 }}>ÉLÈVE</th><th style={{ padding: 13 }}>CLASSE ACTUELLE</th><th style={{ padding: 13 }}>ANNÉE</th><th style={{ padding: 13 }}>TÉLÉPHONE</th><th style={{ padding: 13 }}>COMPTE ÉLÈVE</th><th style={{ padding: 13 }}>ACTIONS</th></tr></thead>
+            <tbody>{loading ? <tr><td colSpan={7} style={{ padding: 24, textAlign: "center", color: "#667085" }}>Chargement des dossiers...</td></tr> : students.length === 0 ? <tr><td colSpan={7} style={{ padding: 28, textAlign: "center", color: "#667085" }}>Aucun élève trouvé. Vous pouvez créer le premier dossier.</td></tr> : students.map(student => {
               const enrollment = student.enrollments?.[0];
               return <tr key={student.id} style={{ borderTop: "1px solid #eef2f6", color: "#344054", fontSize: 14 }}>
                 <td style={{ padding: 13, fontWeight: 700, color: "#1d5fa7" }}>{student.matricule}</td>
@@ -161,6 +194,7 @@ export default function StudentsPage() {
                     <button type="button" disabled={linkingId === student.id} onClick={() => createStudentAccount(student)} style={{ border: "1px solid #12345b", borderRadius: 7, padding: "7px 9px", background: "white", color: "#12345b", fontWeight: 700 }}>{linkingId === student.id ? "…" : "Créer accès matricule"}</button>
                   </div>}
                 </td>
+                <td style={{ padding: 13 }}>{canEdit ? <button type="button" onClick={() => { setEditingStudent(student); setEditForm({ firstName: student.firstName, lastName: student.lastName, birthDate: student.birthDate?.slice(0, 10) || "", birthPlace: student.birthPlace || "", gender: student.gender || "", phone: student.phone || "", address: student.address || "" }); }} style={{ border: "1px solid #d9d0e8", borderRadius: 7, padding: "8px 10px", background: "#faf8ff", color: "#49356b", fontWeight: 700, whiteSpace: "nowrap" }}>Modifier le dossier</button> : <span style={{ color: "#98a2b3", fontSize: 12 }}>Consultation</span>}</td>
               </tr>;
             })}</tbody>
           </table>
