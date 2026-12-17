@@ -18,6 +18,7 @@ import { CreateGuardianDto } from "./dto/create-guardian.dto";
 import { CreateTeacherDto } from "./dto/create-teacher.dto";
 import { CreateSchoolFeeDto } from "./dto/create-school-fee.dto";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
+import { ATTENDANCE_STATUSES, AttendanceEntryDto, BulkAttendanceDto, RecordAttendanceDto } from "./dto/bulk-attendance.dto";
 
 @Injectable()
 export class SchoolService {
@@ -628,24 +629,103 @@ export class SchoolService {
     });
   }
 
-  async recordAttendance(dto: { studentId: string; classId: string; academicYearId: string; date: string; status: string; reason?: string }, teacherUserId?: string) {
-    if (teacherUserId) await this.assertTeacherAssignment(teacherUserId, dto.classId, dto.academicYearId);
-    if (!["PRESENT", "ABSENT", "LATE", "EXCUSED"].includes(dto.status)) throw new BadRequestException("Statut de présence invalide.");
-    const [student, schoolClass, year, enrollment] = await Promise.all([
-      this.prisma.student.findUnique({ where: { id: dto.studentId } }),
-      this.prisma.schoolClass.findUnique({ where: { id: dto.classId } }),
-      this.prisma.academicYear.findUnique({ where: { id: dto.academicYearId } }),
-      this.prisma.enrollment.findFirst({ where: { studentId: dto.studentId, classId: dto.classId, academicYearId: dto.academicYearId, status: "ACTIVE" } })
+  private parseSchoolDate(value: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) throw new BadRequestException("Date invalide.");
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new BadRequestException("Date invalide.");
+    return date;
+  }
+
+  private assertDateInAcademicYear(date: string, startsAt: Date, endsAt: Date) {
+    const firstDay = startsAt.toISOString().slice(0, 10);
+    const lastDay = endsAt.toISOString().slice(0, 10);
+    if (date < firstDay || date > lastDay) throw new BadRequestException("La date ne correspond pas à l'année scolaire sélectionnée.");
+  }
+
+  async getAttendanceRoster(classId: string, academicYearId: string, dateValue: string, teacherUserId?: string) {
+    const date = this.parseSchoolDate(dateValue);
+    const [schoolClass, year] = await Promise.all([
+      this.prisma.schoolClass.findUnique({ where: { id: classId } }),
+      this.prisma.academicYear.findUnique({ where: { id: academicYearId } })
     ]);
-    if (!student || !schoolClass || !year) throw new NotFoundException("Élève, classe ou année introuvable.");
-    if (schoolClass.academicYearId !== year.id || !enrollment) throw new BadRequestException("L'élève n'est pas inscrit dans cette classe pour cette année.");
-    const date = new Date(dto.date);
-    if (Number.isNaN(date.getTime())) throw new BadRequestException("Date invalide.");
-    return this.prisma.attendanceRecord.upsert({
-      where: { studentId_date: { studentId: student.id, date } },
-      create: { studentId: student.id, classId: schoolClass.id, academicYearId: year.id, date, status: dto.status, reason: dto.reason?.trim() },
-      update: { classId: schoolClass.id, academicYearId: year.id, status: dto.status, reason: dto.reason?.trim() }
+    if (!schoolClass || !year) throw new NotFoundException("Classe ou année scolaire introuvable.");
+    if (schoolClass.academicYearId !== year.id) throw new BadRequestException("La classe ne correspond pas à l'année scolaire sélectionnée.");
+    this.assertDateInAcademicYear(dateValue, year.startsAt, year.endsAt);
+    if (teacherUserId) await this.assertTeacherAssignment(teacherUserId, classId, academicYearId);
+
+    const students = await this.prisma.student.findMany({
+      where: { status: "ACTIVE", enrollments: { some: { classId, academicYearId, status: "ACTIVE" } } },
+      select: {
+        id: true,
+        matricule: true,
+        firstName: true,
+        lastName: true,
+        attendance: {
+          where: { classId, academicYearId, date },
+          select: { status: true, reason: true },
+          take: 1
+        }
+      },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }]
     });
+
+    return students.map(({ attendance, ...student }) => ({
+      ...student,
+      status: attendance[0]?.status ?? "",
+      reason: attendance[0]?.reason ?? "",
+      recorded: attendance.length > 0
+    }));
+  }
+
+  async recordAttendanceBulk(dto: BulkAttendanceDto, teacherUserId?: string) {
+    const date = this.parseSchoolDate(dto.date);
+    if (!dto.records?.length || dto.records.length > 500) throw new BadRequestException("La feuille doit contenir entre 1 et 500 élèves.");
+    const studentIds = dto.records.map((record) => record.studentId);
+    if (new Set(studentIds).size !== studentIds.length) throw new BadRequestException("Un élève apparaît plusieurs fois dans la feuille.");
+    if (dto.records.some((record) => !ATTENDANCE_STATUSES.includes(record.status))) throw new BadRequestException("Statut de présence invalide.");
+
+    return this.prisma.$transaction(async (tx) => {
+      const [schoolClass, year] = await Promise.all([
+        tx.schoolClass.findUnique({ where: { id: dto.classId } }),
+        tx.academicYear.findUnique({ where: { id: dto.academicYearId } })
+      ]);
+      if (!schoolClass || !year) throw new NotFoundException("Classe ou année scolaire introuvable.");
+      if (schoolClass.academicYearId !== year.id) throw new BadRequestException("La classe ne correspond pas à l'année scolaire sélectionnée.");
+      if (year.isClosed) throw new BadRequestException("Cette année scolaire est clôturée.");
+      this.assertDateInAcademicYear(dto.date, year.startsAt, year.endsAt);
+
+      if (teacherUserId) {
+        const assignment = await tx.teacherAssignment.findFirst({
+          where: { status: "ACTIVE", classId: dto.classId, academicYearId: dto.academicYearId, teacherProfile: { userId: teacherUserId, status: "ACTIVE" } },
+          select: { id: true }
+        });
+        if (!assignment) throw new ForbiddenException("Cette classe ne fait pas partie de vos affectations.");
+      }
+
+      const enrolled = await tx.enrollment.findMany({
+        where: { studentId: { in: studentIds }, classId: dto.classId, academicYearId: dto.academicYearId, status: "ACTIVE", student: { status: "ACTIVE" } },
+        select: { studentId: true }
+      });
+      if (enrolled.length !== studentIds.length) throw new BadRequestException("Un ou plusieurs élèves ne sont plus inscrits dans cette classe.");
+
+      const saved = await Promise.all(dto.records.map((record: AttendanceEntryDto) => tx.attendanceRecord.upsert({
+        where: { studentId_date: { studentId: record.studentId, date } },
+        create: { studentId: record.studentId, classId: dto.classId, academicYearId: dto.academicYearId, date, status: record.status, reason: record.reason?.trim() || null },
+        update: { classId: dto.classId, academicYearId: dto.academicYearId, status: record.status, reason: record.reason?.trim() || null }
+      })));
+      return { saved: saved.length, date: dto.date, classId: dto.classId, academicYearId: dto.academicYearId };
+    });
+  }
+
+  async recordAttendance(dto: RecordAttendanceDto, teacherUserId?: string) {
+    const date = this.parseSchoolDate(dto.date);
+    await this.recordAttendanceBulk({
+      classId: dto.classId,
+      academicYearId: dto.academicYearId,
+      date: dto.date,
+      records: [{ studentId: dto.studentId, status: dto.status as (typeof ATTENDANCE_STATUSES)[number], reason: dto.reason }]
+    }, teacherUserId);
+    return this.prisma.attendanceRecord.findUnique({ where: { studentId_date: { studentId: dto.studentId, date } } });
   }
 
   async listAttendance(classId?: string, date?: string, studentId?: string, teacherUserId?: string) {
