@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Param, Patch, Post, Query, UseGuards
+  Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards
 } from "@nestjs/common";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { Roles } from "../auth/roles.decorator";
@@ -16,6 +16,7 @@ import { UpdateStaffDto } from "./dto/update-staff.dto";
 import { CreateSchoolFeeDto } from "./dto/create-school-fee.dto";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
 import { AttendanceRosterQueryDto, BulkAttendanceDto, RecordAttendanceDto } from "./dto/bulk-attendance.dto";
+import { ClassRosterQueryDto, CreateTimetableEntryDto, TimetableQueryDto } from "./dto/timetable.dto";
 import { SchoolService } from "./school.service";
 import { CurrentUser, AuthenticatedUser } from "../auth/current-user.decorator";
 
@@ -46,6 +47,12 @@ export class SchoolController {
   @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
   linkStudentAccount(@Param("id") id: string, @Body("userId") userId: string) {
     return this.school.linkStudentAccount(id, userId);
+  }
+
+  @Post("students/:id/account")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
+  createStudentAccount(@Param("id") id: string) {
+    return this.school.createStudentAccount(id);
   }
 
   @Get("students")
@@ -84,8 +91,14 @@ export class SchoolController {
     return this.school.listTeacherAssignments(user.id);
   }
 
+  @Get("teacher/class-roster")
+  @Roles("ENSEIGNANT")
+  teacherClassRoster(@Query() query: ClassRosterQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.school.getTeacherClassRoster(query.classId, query.academicYearId, user.id);
+  }
+
   @Get("teacher/assignments/manage")
-  @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE", "SURVEILLANT_GENERAL")
   listAllTeacherAssignments() {
     return this.school.listAllTeacherAssignments();
   }
@@ -139,9 +152,27 @@ export class SchoolController {
   }
 
   @Post("enrollments")
-  @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SECRETARIAT", "SURVEILLANT_GENERAL")
   createEnrollment(@Body() dto: CreateEnrollmentDto) {
     return this.school.createEnrollment(dto);
+  }
+
+  @Get("timetable")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SURVEILLANT_GENERAL", "SECRETARIAT", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT")
+  listTimetable(@Query() query: TimetableQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.school.listTimetable(query.classId, query.academicYearId, user.role === "ENSEIGNANT" ? user.id : undefined);
+  }
+
+  @Post("timetable")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SURVEILLANT_GENERAL")
+  createTimetableEntry(@Body() dto: CreateTimetableEntryDto) {
+    return this.school.createTimetableEntry(dto);
+  }
+
+  @Delete("timetable/:id")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "SURVEILLANT_GENERAL")
+  deleteTimetableEntry(@Param("id") id: string) {
+    return this.school.deleteTimetableEntry(id);
   }
 
   @Get("finance")
@@ -164,7 +195,7 @@ export class SchoolController {
 
 
   @Get("grades")
-  @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT", "SECRETARIAT")
+  @Roles("PRINCIPAL", "SUPER_ADMIN", "RESPONSABLE_PEDAGOGIQUE", "ENSEIGNANT", "SECRETARIAT", "SURVEILLANT_GENERAL")
   listGrades(@Query("studentId") studentId: string | undefined, @Query("classId") classId: string | undefined, @Query("academicYearId") academicYearId: string | undefined, @CurrentUser() user: AuthenticatedUser) {
     return this.school.listGrades(studentId, classId, academicYearId, user.role === "ENSEIGNANT" ? user.id : undefined);
   }
@@ -203,6 +234,24 @@ export class SchoolController {
   @Roles("PRINCIPAL", "SUPER_ADMIN")
   listStaff(@Query("q") q?: string) {
     return this.school.listStaff(q);
+  }
+
+  @Get("staff/accounts")
+  @Roles("PRINCIPAL", "SUPER_ADMIN")
+  listStaffAccounts() {
+    return this.school.listStaffAccounts();
+  }
+
+  @Patch("staff/accounts/:userId/email")
+  @Roles("PRINCIPAL", "SUPER_ADMIN")
+  updateStaffAccountEmail(@Param("userId") userId: string, @Body("email") email: string) {
+    return this.school.updateStaffAccountEmail(userId, email);
+  }
+
+  @Post("staff/accounts/:userId/reset-password")
+  @Roles("PRINCIPAL", "SUPER_ADMIN")
+  resetStaffAccountPassword(@Param("userId") userId: string) {
+    return this.school.resetStaffAccountPassword(userId);
   }
 
   @Post("staff")
