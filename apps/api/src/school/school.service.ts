@@ -87,6 +87,10 @@ export class SchoolService {
     const matricule = "FDF-" + new Date().getFullYear() + "-" + randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
     return this.prisma.$transaction(async (tx) => {
       const student = await tx.student.create({ data: { matricule, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(), birthDate: dto.birthDate ? new Date(dto.birthDate) : undefined, birthPlace: dto.birthPlace?.trim(), gender: dto.gender, address: dto.address?.trim(), phone: dto.phone?.trim() } });
+      const studentTemporaryPassword = randomBytes(18).toString("base64url");
+      const studentPasswordHash = await argon2.hash(studentTemporaryPassword, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+      const studentUser = await tx.user.create({ data: { email: `student.${matricule.toLowerCase()}@eleves.fodefadera.local`, passwordHash: studentPasswordHash, firstName: dto.firstName.trim(), lastName: dto.lastName.trim(), role: "ELEVE", status: "ACTIVE", mustChangePassword: true } });
+      await tx.student.update({ where: { id: student.id }, data: { userId: studentUser.id } });
       await tx.enrollment.create({ data: { studentId: student.id, academicYearId: schoolClass.academicYearId, classId: schoolClass.id, status: "ACTIVE" } });
       const guardianPhone = dto.guardianPhone.replace(/[^0-9+]/g, "");
       const phoneDigits = guardianPhone.replace(/\D/g, "");
@@ -114,7 +118,7 @@ export class SchoolService {
         }
       }
       await tx.studentGuardian.create({ data: { studentId: student.id, guardianId: guardian.id, relation: dto.guardianRelation.trim(), isPrimary: true } });
-      return { ...student, enrollments: [{ schoolClass, academicYear: schoolClass.academicYear, status: "ACTIVE" }], guardian: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, parentAccountCreated };
+      return { ...student, userId: studentUser.id, enrollments: [{ schoolClass, academicYear: schoolClass.academicYear, status: "ACTIVE" }], guardian: { firstName: guardian.firstName, lastName: guardian.lastName, phone: guardian.phone }, parentAccountCreated, studentAccount: { matricule, temporaryPassword: studentTemporaryPassword, mustChangePassword: true } };
     });
   }
 
